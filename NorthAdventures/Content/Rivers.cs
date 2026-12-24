@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Random = System.Random;
+
+namespace NorthAdventures.Content
+{
+    // Build once per world. Heightmap workers only read the completed segment lists.
+    internal sealed class Rivers
+    {
+        private const int CellSize = 192;
+        private const float Valley = 165;
+        private readonly Dictionary<(int, int), List<Segment>> cells = new Dictionary<(int, int), List<Segment>>();
+
+        private readonly struct Segment
+        {
+            private readonly Vector2 start, delta;
+            private readonly float inverseLengthSquared, width, change;
+
+            internal Segment(Vector2 a, Vector2 b, float from, float to)
+            {
+                start = a;
+                delta = b - a;
+                inverseLengthSquared = 1 / Mathf.Max(.001f, delta.sqrMagnitude);
+                width = from;
+                change = to - from;
+            }
+
+            internal float BankDistance(Vector2 point)
+            {
+                Vector2 v = point - start;
+                float t = Mathf.Clamp01(Vector2.Dot(v, delta) * inverseLengthSquared);
+                return (v - t * delta).magnitude - (width + t * change);
+            }
+        }
+
+        private static int Cell(float x) => Mathf.FloorToInt(x / CellSize);
+
+        private void Add(Vector2 a, Vector2 b, float from, float to)
+        {
+            var segment = new Segment(a, b, from, to);
+            float margin = Valley + Mathf.Max(from, to);
+            for (int i = Cell(Mathf.Min(a.x, b.x) - margin); i <= Cell(Mathf.Max(a.x, b.x) + margin); i++)
+            for (int j = Cell(Mathf.Min(a.y, b.y) - margin); j <= Cell(Mathf.Max(a.y, b.y) + margin); j++)
+            {
+                if (!cells.TryGetValue((i, j), out var list))
+                    cells[(i, j)] = list = new List<Segment>();
+                list.Add(segment);
+            }
+        }
+
+        internal Rivers(int seed)
+        {
+            var rng = new Random(seed ^ 0x45d9f3b);
+            float Range(float low, float high) => Mathf.Lerp(low, high, (float)rng.NextDouble());
+            for (int i = 0; i < 9; i++)
+            {
+                float angle = Range(0, Mathf.PI);
+                var axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                float offset = (i - 4) * 1950 + Range(-800, 800);
+                Vector2 start = Vector2.Perpendicular(axis) * offset - axis * 11500;
+                Trace(start, axis, 23000, Range(10, 17), true);
+            }
+
+            void Trace(Vector2 start, Vector2 axis, float length, float width, bool main)
+            {
+                Vector2 side = Vector2.Perpendicular(axis);
+                float phase = Range(0, 1000);
+                Vector2 previous = start;
+                float lastWidth = width;
+                float bend = Range(650, 1250);
+                float drift = main ? Range(1800, 3200) : 0;
+                float nextFork = Range(1800, 4200);
+                float nextPool = Range(350, 1100);
+                for (float d = 32; d <= length; d += 32)
+                {
+                    float wave = drift * (Mathf.PerlinNoise(d / 2450, phase + 12) - .5f) +
+                        bend * (Mathf.PerlinNoise(phase, d / 1250) - .5f) +
+                        340 * (Mathf.PerlinNoise(d / 360, phase) - .5f) +
+                        65 * (Mathf.PerlinNoise(phase + 7, d / 117) - .5f);
+                    Vector2 p = start + d * axis + side * (wave * Mathf.Clamp01(d / 600));
+                    float w = width * (.55f + Mathf.PerlinNoise(phase + 23, d / 220));
+                    Add(previous, p, lastWidth, w);
+                    if (d >= nextPool || (!main && d + 32 > length))
+                    {
+                        // Offset the pool so it forms a sheltered inlet along one bank.
+                        Vector2 normal = Vector2.Perpendicular(p - previous).normalized;
+                        float sign = rng.Next(2) == 0 ? -1 : 1;
+                        Add(p, p + normal * (sign * Range(16, 42)), w, Range(19, 39));
+                        nextPool += Range(700, 2100);
+                    }
+                    if (main && d >= nextFork)
+                    {
+                        Vector2 branch = (side * (rng.Next(2) == 0 ? -1 : 1) + axis * Range(-1, 1)).normalized;
+                        Trace(p, branch, Range(1400, 3800), Range(6, 10), false);
+                        nextFork += Range(2600, 5100);
+                    }
+                    previous = p;
+                    lastWidth = w;
+                }
+            }
+        }
+
+        internal float Carve(float x, float z, float land)
+        {
+            if (!cells.TryGetValue((Cell(x), Cell(z)), out var segments)) return land;
+            var point = new Vector2(x, z);
+            float bank = Valley;
+            foreach (var segment in segments)
+                bank = Mathf.Min(bank, segment.BankDistance(point));
+            if (bank < 8) return Mathf.SmoothStep(25, 35, (bank + 8) / 16);
+            return Mathf.SmoothStep(35, land, (bank - 8) / (Valley - 8));
+        }
+    }
+}

@@ -10,8 +10,9 @@
 
     <ItemGroup>
         <Folder Include="Configuration/" />
-        <Folder Include="Content/" />
-        <Folder Include="Patches/" />
+        <WinterBundle Include="../AssetProject/Build/linux-x64/northadventures_winter"
+                      Condition="Exists('../AssetProject/Build/linux-x64/northadventures_winter')" />
+        <None Include="@(WinterBundle)" Link="northadventures_winter" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
     <!-- Valheim and BepInEx resolve their own dependencies at runtime. -->
@@ -19,6 +20,11 @@
         <Reference Include="$(BepInExDir)/core/BepInEx.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(BepInExDir)/core/0Harmony.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(BepInExDir)/plugins/Jotunn.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/SoftReferenceableAssets.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.AudioModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.AssetBundleModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.ParticleSystemModule.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/UnityEngine.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/UnityEngine.CoreModule.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/assembly_valheim.dll" Private="false" ExternallyResolved="true" />
@@ -26,7 +32,8 @@
     </ItemGroup>
 
     <Target Name="DeployToValheim" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
-        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)/plugins/$(AssemblyName)" />
+        <Warning Condition="'@(WinterBundle)' == ''" Text="Build AssetProject for snow shaders, Santa models and audio." />
+        <Copy SourceFiles="$(TargetPath);@(WinterBundle)" DestinationFolder="$(BepInExDir)/plugins/$(AssemblyName)" />
     </Target>
 
 </Project>

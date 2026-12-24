@@ -3,3 +3,14 @@ obj/
 /packages/
 riderModule.iml
 /_ReSharper.Caches/
+/AssetProject/Library/
+/AssetProject/Logs/
+/AssetProject/Temp/
+/AssetProject/obj/
+/AssetProject/UserSettings/
+/AssetProject/ProjectSettings/*
+!/AssetProject/ProjectSettings/ProjectVersion.txt
+/AssetProject/Assets/Generated/
+/AssetProject/Assets/Generated.meta
+/AssetProject/Build/
+/tools/SnowLab/shots*/

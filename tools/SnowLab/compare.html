@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowLab · NorthAdventures</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vw;max-width:1800px;background:#10202a;color:#ecf6ff;font:16px system-ui}
+header,nav,main{display:flex;gap:14px;align-items:center}header{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:22px;margin:0}select,button{padding:9px;border:1px solid #658296;background:#1a3240;color:inherit;border-radius:6px;font:inherit;cursor:pointer}
+figure{margin:16px 0;flex:1}figcaption{padding:10px 0;color:#a6d9f9}img{display:block;width:100%}
+footer{color:#abc2cf;font-size:14px}@media(max-width:850px){main{display:block}nav{gap:4px}select{max-width:67vw}}
+</style>
+<header><h1>NorthAdventures · SnowLab</h1>
+<nav><button aria-label="Назад">←</button><select aria-label="Образец"></select><button aria-label="Вперёд">→</button></nav></header>
+<main><figure><figcaption>До исправления</figcaption><a target="_blank"><img alt="До исправления"></a></figure>
+<figure><figcaption>Со снегом</figcaption><a target="_blank"><img alt="Со снегом"></a></figure></main>
+<footer>Переключайте ракурсы стрелками. Нажмите на кадр, чтобы открыть его в полном размере.</footer>
+<script>
+const shots = location.hash === '#mountains' ? {
+  Ridge:'Гребень · 115 м', Peak:'Хребет · 280 м', Slope:'Склон · 32 м', Close:'Крупный план · 6 м', Far:'Издали · 550 м'
+} : location.hash === '#snowfall' ? {
+  Wood:'Крыши после снегопада', Start:'Стартовые камни', Swamp:'Болотные деревья', Stone:'Камень · 1,5 м'
+} : {
+  Mistlands_DvergrTownEntrance2:'Вход в шахту', Dolmen01:'Дольмен', Crypt2:'Погребальные камеры',
+  SunkenCrypt4:'Затонувший склеп', StoneTowerRuins04:'Каменная башня 04', StoneTowerRuins07:'Каменная башня 07',
+  GoblinRoofs:'Крыши гоблинов', GoblinCamp2:'Лагерь гоблинов', StoneTower1:'Башня гоблинов',
+  Trees:'Деревья', Beech:'Бук', Pines:'Сосны и ель', WoodVillage1:'Деревня драугров',
+  Mistlands_DvergrTownEntrance1:'Вход в шахту в башне', Mistlands_GuardTower1_new:'Башня двергов'
+};
+const menu = document.querySelector('select');
+for (const [file,title] of Object.entries(shots)) menu.add(new Option(title,file));
+function show(delta=0){
+  menu.selectedIndex=(menu.selectedIndex+delta+menu.length)%menu.length;
+  document.querySelectorAll('a').forEach((a,i)=>{
+    a.href=a.firstChild.src=(i?'shots-final/':'shots-original/')+menu.value+'.png';
+  });
+}
+menu.onchange=()=>show();
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>show(i?1:-1));
+document.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(e.key==='ArrowLeft'?-1:1)}
+};
+show();
+</script>
+</html>

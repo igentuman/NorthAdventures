@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using HarmonyLib;
+using UnityEngine;
+using Random = UnityEngine.Random;
+
+namespace NorthAdventures.Patches
+{
+    [HarmonyPatch(typeof(EnvMan))]
+    internal static class Weather
+    {
+        private const string Storm = "Twilight_SnowStorm";
+        internal const string Severe = "NA_SevereSnowStorm";
+
+        private static bool Outdoors => WorldGenerator.instance?.m_world.m_menu == false &&
+            (!Player.m_localPlayer || !Player.m_localPlayer.InInterior());
+
+        private static bool Allowed(string name) =>
+            name == "Twilight_Clear" || name == "Twilight_Snow" || name == Storm || name == Severe;
+
+        internal static bool SevereOutside => Outdoors && EnvMan.instance &&
+            EnvMan.instance.GetCurrentEnvironment()?.m_name == Severe;
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "SetupLocations")]
+        private static void Register()
+        {
+            // Deep North weather arrives with the location lists, after EnvMan.Awake.
+            lastPeriod = -1;
+            var presets = EnvMan.instance.m_environments;
+            var storm = presets.Find(e => e.m_name == Storm);
+            if (storm == null)
+            {
+                Plugin.Log.LogWarning("Cannot register severe storm without " + Storm);
+                return;
+            }
+            presets.RemoveAll(e => e.m_name == Severe);
+            // The clone shares the already initialized snow, wind audio and aurora texture.
+            var severe = storm.Clone();
+            severe.m_name = Severe;
+            severe.m_default = false;
+            severe.m_isFreezing = true;
+            severe.m_isCold = severe.m_isColdAtNight = false;
+            severe.m_windMin = severe.m_windMax = 1f;
+            presets.Insert(presets.IndexOf(storm) + 1, severe);
+        }
+
+        // Forced weather looks up the preset every frame. Share the same copy with normal transitions.
+        private static readonly ConditionalWeakTable<EnvSetup, EnvSetup> OutdoorPresets =
+            new ConditionalWeakTable<EnvSetup, EnvSetup>();
+
+        private static EnvSetup WinterLight(EnvSetup source)
+        {
+            var env = source.Clone();
+            bool clear = env.m_name == "Twilight_Clear";
+            bool storm = env.m_name == Storm || env.m_name == Severe;
+            env.m_ambColorDay = storm ? new Color(.42f, .43f, .45f) : new Color(.54f, .54f, .55f);
+            env.m_sunColorDay = new Color(1f, .93f, .81f);
+            env.m_lightIntensityDay = clear ? 1.25f : storm ? .45f : .8f;
+            env.m_fogColorDay = storm ? new Color(.42f, .43f, .45f) : new Color(.64f, .65f, .66f);
+            env.m_fogColorSunDay = new Color(.79f, .73f, .63f);
+            env.m_ambientOcclusionColor = new Color(.06f, .055f, .05f);
+            env.m_ambColorNight = Neutralize(env.m_ambColorNight);
+            env.m_sunColorNight = Neutralize(env.m_sunColorNight);
+            env.m_fogColorNight = Neutralize(env.m_fogColorNight);
+            env.m_fogColorSunNight = Neutralize(env.m_fogColorSunNight);
+            env.m_fogColorMorning = Neutralize(env.m_fogColorMorning);
+            env.m_fogColorEvening = Neutralize(env.m_fogColorEvening);
+            if (!storm)
+            {
+                env.m_fogDensityDay = clear ? .003f : .007f;
+                env.m_fogDensityMorning = env.m_fogDensityEvening = clear ? .006f : .01f;
+                env.m_fogDensityNight = .01f;
+            }
+            return env;
+        }
+
+        private static Color Neutralize(Color color)
+        {
+            float grey = color.grayscale;
+            return Color.Lerp(color, new Color(grey, grey, grey, color.a), .7f);
+        }
+
+        [HarmonyPostfix, HarmonyPatch(nameof(EnvMan.GetAvailableEnvironments))]
+        private static void Select(EnvMan __instance, ref List<EnvEntry> __result)
+        {
+            if (!Outdoors) return;
+            __result = Choices(__instance);
+        }
+
+        private static List<EnvEntry> Choices(EnvMan manager)
+        {
+            var entries = new List<EnvEntry>(4);
+            foreach (var env in manager.m_environments)
+                if (Allowed(env.m_name))
+                    entries.Add(new EnvEntry { m_environment = env.m_name, m_env = OutdoorPresets.GetValue(env, WinterLight),
+                        m_weight = env.m_name == Storm ? .75f : env.m_name == Severe ? .25f : 3f });
+            return entries;
+        }
+
+        private static readonly Func<EnvMan, List<EnvEntry>, EnvSetup> Pick =
+            AccessTools.MethodDelegate<Func<EnvMan, List<EnvEntry>, EnvSetup>>(
+                AccessTools.Method(typeof(EnvMan), "SelectWeightedEnvironment"));
+        private static long lastPeriod = -1;
+        private static bool severePeriod;
+
+        internal static bool SevereAt(Component source)
+        {
+            var manager = EnvMan.instance;
+            if (!manager || WorldGenerator.instance?.m_world.m_menu != false ||
+                Character.InInterior(source.transform)) return false;
+            if (Player.m_localPlayer && !Player.m_localPlayer.InInterior()) return SevereOutside;
+
+            // A zone owner in a dungeon or without a camera has no local outdoor weather.
+            // Reproduce EnvMan.UpdateEnvironment's seeded draw without advancing Unity's RNG.
+            if (!ZNet.instance || manager.m_environmentDuration <= 0) return false;
+            long period = (long)ZNet.instance.GetTimeSeconds() / manager.m_environmentDuration;
+            if (period != lastPeriod)
+            {
+                var state = Random.state;
+                try
+                {
+                    Random.InitState((int)period);
+                    var choices = Choices(manager);
+                    severePeriod = choices.Count > 0 && Pick(manager, choices)?.m_name == Severe;
+                    lastPeriod = period;
+                }
+                finally { Random.state = state; }
+            }
+            return severePeriod;
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(Fireplace), nameof(Fireplace.IsBurning))]
+        private static void Extinguish(Fireplace __instance, ref bool __result)
+        {
+            if (!__result || !SevereAt(__instance)) return;
+            string prefab = Utils.GetPrefabName(__instance.gameObject);
+            if (prefab != "fire_pit" && prefab != "bonfire" && prefab != "hearth") return;
+            // UpdateFireplace uses IsBurning both for fuel consumption and for the heat source.
+            __result = Cover.IsUnderRoof(__instance.transform.position + Vector3.up * __instance.m_coverCheckOffset);
+        }
+
+        [HarmonyPostfix, HarmonyPatch("GetEnv")]
+        private static void ByName(ref EnvSetup? __result)
+        {
+            if (__result != null && Allowed(__result.m_name) && Outdoors)
+                __result = OutdoorPresets.GetValue(__result, WinterLight);
+        }
+
+        [HarmonyPostfix, HarmonyPatch("GetEnvironmentOverride")]
+        private static void Override(ref string? __result)
+        {
+            if (Outdoors && __result != null && !Allowed(__result)) __result = null;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(nameof(EnvMan.SetForceEnvironment))]
+        private static void Force(ref string env)
+        {
+            if (Outdoors && !Allowed(env)) env = "";
+        }
+    }
+}

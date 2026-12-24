@@ -13,16 +13,20 @@ namespace NorthAdventures
         public const string PluginName = "NorthAdventures";
         public const string PluginVersion = "1.0.0";
 
+        internal static BepInEx.Logging.ManualLogSource Log { get; private set; } = null!;
+
         private readonly Harmony _harmony = new Harmony(PluginGuid);
 
         private void Awake()
         {
+            Log = Logger;
             _harmony.PatchAll(typeof(Plugin).Assembly);
             Logger.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 
         private void OnDestroy()
         {
+            Patches.SnowWhirls.Clear();
             _harmony.UnpatchSelf();
         }
     }

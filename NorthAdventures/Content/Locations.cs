@@ -1,0 +1,172 @@
+using System;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+using Site = ZoneSystem.ZoneLocation;
+using Biome = Heightmap.Biome;
+
+namespace NorthAdventures.Content
+{
+    internal static class Locations
+    {
+        internal static readonly string[] Required = { "StartTemple", "Eikthyrnir", "GDKing", "Bonemass",
+            "Dragonqueen", "GoblinKing", "Mistlands_DvergrBossEntrance1", "FaderLocation", "DN_Bossroom" };
+        internal static readonly Biome[] Biomes = { Biome.None, Biome.Meadows, Biome.BlackForest, Biome.Swamp,
+            Biome.Mountain, Biome.Plains, Biome.Mistlands, Biome.AshLands, Biome.DeepNorth };
+
+        internal static void Configure(ZoneSystem system)
+        {
+            foreach (var site in system.m_locations.Where(s => s.m_enable))
+            {
+                int required = Array.IndexOf(Required, site.m_prefabName);
+                int zone = required >= 0 ? required : Array.IndexOf(Biomes, site.m_biome);
+                if (zone < 0) zone = Array.FindIndex(Biomes, b => (site.m_biome & b) != 0);
+                if (zone < 0 || !string.IsNullOrEmpty(site.AltBiomeParent))
+                {
+                    site.m_quantity = 0;
+                    continue;
+                }
+                site.m_biome = Biome.DeepNorth;
+                site.m_biomeArea = Heightmap.BiomeArea.Everything;
+                site.m_minDistance = site.m_maxDistance = 0;
+                site.m_centerFirst = false;
+                site.m_minDistanceFromCenter = zone == 0 ? 0 : (zone - 1) * Rules.Width + 48;
+                site.m_maxDistanceFromCenter = zone == 0 ? 40 : zone * Rules.Width - 48;
+                site.m_minimumVegetation = 0;
+                site.m_maximumVegetation = 1;
+                site.m_surroundCheckVegetation = site.m_inForest = false;
+                site.m_maxDistanceFromSimilar = 0;
+                // Five variants compete for space in the same forest ring.
+                float spacing = site.m_prefabName.StartsWith("StoneTowerRuins") && zone == 2 ? 96 : 120;
+                site.m_minDistanceFromSimilar = Mathf.Min(site.m_minDistanceFromSimilar, spacing);
+                if (site.m_prefabName == "WoodVillage1" || site.m_prefabName == "WoodVillage2")
+                    site.m_minDistanceFromCenter = 650;
+                if (required >= 0)
+                {
+                    site.m_quantity = 1;
+                    site.m_prioritized = site.m_unique = true;
+                    if (required == 0) site.m_iconAlways = true;
+                    if (required > 0) site.m_iconAlways = site.m_iconPlaced = false;
+                }
+                if (site.m_snapToWater || site.m_maxAltitude < 0)
+                {
+                    // Open sea, shipwrecks and lava islands cannot fit in a river.
+                    site.m_quantity = 0;
+                    continue;
+                }
+                if (zone == 1) site.m_quantity = Mathf.Min(12, site.m_quantity);
+                if (zone == 2) site.m_quantity = Mathf.Min(110, site.m_quantity);
+                if (zone == 3) site.m_quantity = Mathf.Min(400, site.m_quantity);
+                site.m_minAltitude = 2;
+                site.m_maxAltitude = 200;
+                site.m_minTerrainDelta = 0;
+                site.m_maxTerrainDelta = Mathf.Max(3, site.m_maxTerrainDelta);
+            }
+            foreach (var plant in system.m_vegetation)
+            {
+                if (!plant.m_prefab) continue;
+                switch (plant.m_prefab.name)
+                {
+                    case "Pickable_Stone":
+                    case "Pickable_Flint":
+                    case "Beech1":
+                    case "Beech_small1":
+                        plant.m_biome = Biome.DeepNorth;
+                        plant.m_maxDistanceFromCenter = Rules.Width;
+                        plant.m_maxAltitude = 100;
+                        plant.m_inForest = false;
+                        if (plant.m_prefab.name == "Beech1") Trees(plant, 6, 12, .32f);
+                        if (plant.m_prefab.name == "Beech_small1") Trees(plant, 2, 5, .48f);
+                        break;
+                    case "SnowFirTree":
+                    case "SnowFirTree 2":
+                        Trees(plant, 5, 10, .45f);
+                        break;
+                    case "Pinetree_Snow":
+                        Trees(plant, 6, 12, .38f);
+                        break;
+                    case "Pinetree_Snow_dead":
+                        Trees(plant, 1, 4, .34f);
+                        break;
+                    case "SnowFirTree_small":
+                        Trees(plant, 6, 14, .52f);
+                        break;
+                    case "FrozenGD":
+                    case "FrozenSkeleton_Pose1":
+                    case "FrozenSkeleton_Pose2":
+                    case "StumpHut":
+                    case "StumpHole":
+                        plant.m_minDistanceFromCenter = 7 * Rules.Width;
+                        break;
+                }
+            }
+        }
+
+        private static void Trees(ZoneSystem.ZoneVegetation plant, int min, int max, float cover)
+        {
+            plant.m_min = min;
+            plant.m_max = max;
+            plant.m_minVegetation = cover;
+            plant.m_maxVegetation = 1;
+        }
+
+        private static readonly Func<ZoneSystem, Vector2s, bool> Generated = AccessTools.MethodDelegate<Func<ZoneSystem, Vector2s, bool>>(
+            AccessTools.Method(typeof(ZoneSystem), "IsZoneGenerated"));
+        private delegate void Register(ZoneSystem zones, Site site, Vector3 position, bool generated);
+        private static readonly Register Add = AccessTools.MethodDelegate<Register>(
+            AccessTools.Method(typeof(ZoneSystem), "RegisterLocation"));
+
+        // Reserve whole sectors before ordinary sites compete for them. RegisterLocation also
+        // updates the game's proximity caches and the list serialized with the world.
+        internal static void Reserve(ZoneSystem zones)
+        {
+            for (int i = 0; i < Required.Length; i++)
+                Reserve(zones, Required[i], i);
+            Reserve(zones, "WoodHouse1", 1, 175);
+            Reserve(zones, "WoodHouse2", 1, 240);
+        }
+
+        internal static void Reserve(ZoneSystem zones, string name, int zone, int near = 0, bool retry = false)
+        {
+            var site = zones.m_locations.Find(s => s.m_enable && s.m_prefabName == name);
+            if (site == null)
+            {
+                Plugin.Log.LogError($"Missing location {name}");
+                return;
+            }
+            if (zones.FindClosestLocation(name, Vector3.zero, out _)) return;
+            var world = WorldGenerator.instance;
+            var rng = new System.Random(world.GetSeed() ^ name.GetStableHashCode() ^ (retry ? 1 : 0));
+            int occupied = 0, wet = 0, steep = 0;
+            for (int i = 0; i < 2048; i++)
+            {
+                double angle = rng.NextDouble() * 2 * Math.PI;
+                double r = zone == 0 ? 0 : near > 0 ? near + rng.NextDouble() * 45 :
+                    (zone - 1) * Rules.Width + 320 + rng.NextDouble() * 720;
+                Vector3 p = new Vector3((float)(r * Math.Cos(angle)), 0, (float)(r * Math.Sin(angle)));
+                p = ZoneSystem.GetZonePos(ZoneSystem.GetZone(p));
+                if (zones.ZoneHasLocation(p) || Generated(zones, ZoneSystem.GetZone(p)))
+                {
+                    occupied++;
+                    continue;
+                }
+                p.y = world.GetHeight(p);
+                float low = p.y, high = p.y;
+                for (int k = 0; k < 16; k++)
+                {
+                    float a = k * Mathf.PI / 8;
+                    float h = world.GetHeight(p.x + site.m_exteriorRadius * Mathf.Cos(a),
+                        p.z + site.m_exteriorRadius * Mathf.Sin(a));
+                    low = Mathf.Min(h, low);
+                    high = Mathf.Max(h, high);
+                }
+                if (low < 33) { wet++; continue; }
+                if (high - low > (!retry && i < 512 ? 3 : 6)) { steep++; continue; }
+                Add(zones, site, p, false);
+                Plugin.Log.LogInfo($"Seed {world.GetSeed()} | {name} {p} | {Utils.LengthXZ(p):F0} m");
+                return;
+            }
+            Plugin.Log.LogError($"Seed {world.GetSeed()} | {name} missing. Occupied {occupied}, wet {wet}, steep {steep}");
+        }
+    }
+}

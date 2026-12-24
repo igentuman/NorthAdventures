@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ValheimDir Condition="'$(ValheimDir)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Valheim</ValheimDir>
+        <BepInExDir>$(ValheimDir)/BepInEx</BepInExDir>
+        <ManagedDir>$(ValheimDir)/valheim_Data/Managed</ManagedDir>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Folder Include="Configuration/" />
+        <Folder Include="Content/" />
+        <Folder Include="Patches/" />
+    </ItemGroup>
+
+    <!-- Valheim and BepInEx resolve their own dependencies at runtime. -->
+    <ItemGroup>
+        <Reference Include="$(BepInExDir)/core/BepInEx.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(BepInExDir)/core/0Harmony.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(BepInExDir)/plugins/Jotunn.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.CoreModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/assembly_valheim.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/assembly_utils.dll" Private="false" ExternallyResolved="true" />
+    </ItemGroup>
+
+    <Target Name="DeployToValheim" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+        <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BepInExDir)/plugins/$(AssemblyName)" />
+    </Target>
+
+</Project>

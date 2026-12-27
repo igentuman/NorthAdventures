@@ -14,9 +14,17 @@ namespace NorthAdventures.Content
             if (!tried)
             {
                 tried = true;
-                string path = Path.Combine(Path.GetDirectoryName(typeof(Plugin).Assembly.Location)!, "northadventures_winter");
-                if (File.Exists(path)) bundle = AssetBundle.LoadFromFile(path);
-                if (!bundle) Plugin.Log.LogWarning("Winter bundle unavailable. Snow shaders and Santa assets disabled.");
+                var resource = Application.platform == RuntimePlatform.WindowsPlayer
+                    ? "northadventures_winter_windows"
+                    : "northadventures_winter_linux";
+                using var stream = typeof(Plugin).Assembly.GetManifestResourceStream(resource);
+                if (stream != null)
+                {
+                    using var data = new MemoryStream();
+                    stream.CopyTo(data);
+                    bundle = AssetBundle.LoadFromMemory(data.ToArray());
+                }
+                if (!bundle) Plugin.Log.LogWarning($"Could not load {resource} on {Application.platform}. Snow shaders, the sled and Santa assets disabled.");
             }
             return bundle ? bundle!.LoadAsset<T>(name) : null;
         }

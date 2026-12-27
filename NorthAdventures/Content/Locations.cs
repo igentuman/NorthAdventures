@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using HarmonyLib;
+using Jotunn.Managers;
 using UnityEngine;
 using Site = ZoneSystem.ZoneLocation;
 using Biome = Heightmap.Biome;
@@ -54,14 +55,14 @@ namespace NorthAdventures.Content
                     site.m_quantity = 0;
                     continue;
                 }
-                if (zone == 1) site.m_quantity = Mathf.Min(12, site.m_quantity);
-                if (zone == 2) site.m_quantity = Mathf.Min(110, site.m_quantity);
-                if (zone == 3) site.m_quantity = Mathf.Min(400, site.m_quantity);
+                if (required < 0)
+                    site.m_quantity = Rules.LocationQuantity(zone, site.m_prefabName, site.m_quantity);
                 site.m_minAltitude = 2;
                 site.m_maxAltitude = 200;
                 site.m_minTerrainDelta = 0;
                 site.m_maxTerrainDelta = Mathf.Max(3, site.m_maxTerrainDelta);
             }
+            // Counts are kept low enough to leave room for driving a sled between the obstacles.
             foreach (var plant in system.m_vegetation)
             {
                 if (!plant.m_prefab) continue;
@@ -75,21 +76,67 @@ namespace NorthAdventures.Content
                         plant.m_maxDistanceFromCenter = Rules.Width;
                         plant.m_maxAltitude = 100;
                         plant.m_inForest = false;
-                        if (plant.m_prefab.name == "Beech1") Trees(plant, 6, 12, .32f);
-                        if (plant.m_prefab.name == "Beech_small1") Trees(plant, 2, 5, .48f);
+                        if (plant.m_prefab.name == "Beech1") Trees(plant, 2, 4, .32f);
+                        if (plant.m_prefab.name == "Beech_small1") Trees(plant, 0, 2, .48f);
+                        // The game expects flint only on the shore and loose stones mostly on slopes.
+                        // Here they cover the whole ring, so the original counts litter the ground.
+                        if (plant.m_prefab.name == "Pickable_Flint") Count(plant, 10, 10);
+                        if (plant.m_prefab.name == "Pickable_Stone")
+                            if (plant.m_minTilt > 0) Count(plant, 5, 5); else Count(plant, 1, 2);
+                        break;
+                    case "Rock_3_deepnorth":
+                        Count(plant, 0, 1);
+                        plant.m_scaleMin = 4;
+                        break;
+                    // Below 1 the maximum is a chance per zone. Flat boulders used to pile up.
+                    case "Rock_4_deepnorth":
+                        Count(plant, 0, .15f);
+                        break;
+                    case "Rock_7_deepnorth":
+                    case "StumpLog":
+                        Count(plant, 0, .25f);
+                        break;
+                    case "stubbe_deepnorth":
+                    case "FirTree_oldLog_deepnorth":
+                        Count(plant, 0, 2);
+                        break;
+                    // Bushes grow in clumps. Thinning the clumps keeps lingonberries as easy to find.
+                    case "Bush01_deepnorth":
+                        Clump(plant, 2, 5);
+                        break;
+                    case "LingonberryBush":
+                        Clump(plant, 1, 3);
+                        break;
+                    // The Deep North has no huge boulders on land.
+                    case "rock4_forest":
+                        Boulders(plant, 0, .08f, 0, 35);
+                        // The original offsets sink these two so deep that a metre of snow hides them.
+                        plant.m_groundOffset = 2;
+                        plant.m_scaleMin = 1;
+                        plant.m_scaleMax = 1.4f;
+                        break;
+                    case "rock2_mountain":
+                        Boulders(plant, 0, .125f, 0, 35);
+                        plant.m_groundOffset = 0;
+                        break;
+                    case "rock3_mountain":
+                        Boulders(plant, 0, 1, 15, 50);
+                        break;
+                    case "rock1_mountain":
+                        Boulders(plant, 0, 2, 30, 80);
                         break;
                     case "SnowFirTree":
                     case "SnowFirTree 2":
-                        Trees(plant, 5, 10, .45f);
+                        Trees(plant, 2, 5, .45f);
                         break;
                     case "Pinetree_Snow":
-                        Trees(plant, 6, 12, .38f);
+                        Trees(plant, 3, 6, .38f);
                         break;
                     case "Pinetree_Snow_dead":
-                        Trees(plant, 1, 4, .34f);
+                        Trees(plant, 0, 2, .34f);
                         break;
                     case "SnowFirTree_small":
-                        Trees(plant, 6, 14, .52f);
+                        Trees(plant, 3, 7, .52f);
                         break;
                     case "FrozenGD":
                     case "FrozenSkeleton_Pose1":
@@ -100,12 +147,51 @@ namespace NorthAdventures.Content
                         break;
                 }
             }
+            // Added last, so that no crystal takes the place of a tree or a boulder.
+            foreach (string name in IceCrystals.Names)
+            {
+                var prefab = PrefabManager.Instance.GetPrefab(name);
+                if (!prefab) continue;
+                var crystal = new ZoneSystem.ZoneVegetation
+                {
+                    m_name = name, m_prefab = prefab, m_scaleMin = .8f, m_scaleMax = 1.4f,
+                    m_terrainDeltaRadius = 4, m_maxTerrainDelta = 4
+                };
+                Boulders(crystal, 0, .15f, 0, 30);
+                system.m_vegetation.Add(crystal);
+            }
+        }
+
+        // The rock spire is about 62 m tall. Its lowest statues stand 33.5 m up and stay above ground.
+        internal static float Sink(Site site) => site.m_prefabName == "Mistlands_RockSpire1" ? 31 : 0;
+
+        private static void Count(ZoneSystem.ZoneVegetation plant, float min, float max)
+        {
+            plant.m_min = min;
+            plant.m_max = max;
+        }
+
+        private static void Clump(ZoneSystem.ZoneVegetation plant, int min, int max)
+        {
+            plant.m_groupSizeMin = min;
+            plant.m_groupSizeMax = max;
+        }
+
+        private static void Boulders(ZoneSystem.ZoneVegetation plant, float min, float max, float minTilt, float maxTilt)
+        {
+            if (!string.IsNullOrEmpty(plant.AltBiomeParent)) return;
+            Count(plant, min, max);
+            plant.m_biome = Biome.DeepNorth;
+            plant.m_minTilt = minTilt;
+            plant.m_maxTilt = maxTilt;
+            // Keep the river channels and the starting stones open.
+            plant.m_minAltitude = 4;
+            plant.m_minDistanceFromCenter = 100;
         }
 
         private static void Trees(ZoneSystem.ZoneVegetation plant, int min, int max, float cover)
         {
-            plant.m_min = min;
-            plant.m_max = max;
+            Count(plant, min, max);
             plant.m_minVegetation = cover;
             plant.m_maxVegetation = 1;
         }

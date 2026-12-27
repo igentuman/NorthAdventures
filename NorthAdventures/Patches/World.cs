@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using NorthAdventures.Content;
@@ -13,6 +15,19 @@ namespace NorthAdventures.Patches
 
         [HarmonyPostfix, HarmonyPatch("ClearNonPlacedLocations")]
         private static void Reserve(ZoneSystem __instance) => Locations.Reserve(__instance);
+
+        // Clients rebuild a site from its saved position, which is already lowered.
+        [HarmonyPrefix, HarmonyPatch("SpawnLocation")]
+        private static void Sink(ZoneSystem.ZoneLocation location, ref Vector3 pos, ZoneSystem.SpawnMode mode)
+        {
+            if (mode != ZoneSystem.SpawnMode.Client) pos.y -= Locations.Sink(location);
+        }
+
+        // Runs before the vegetation, which then grows around the pile.
+        [HarmonyPrefix, HarmonyPatch("PlaceVegetation")]
+        private static void Scrap(ZoneSystem __instance, Vector2s zoneID, IList clearAreas,
+            ZoneSystem.SpawnMode mode, List<GameObject> spawnedObjects) =>
+            ScrapPiles.Place(__instance, zoneID, clearAreas, mode, spawnedObjects);
 
         [HarmonyPostfix, HarmonyPatch("GenerateLocationsIfNeeded")]
         private static void Validate(ZoneSystem __instance)

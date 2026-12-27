@@ -7,6 +7,41 @@ namespace NorthAdventures.Content
         internal const int Width = 1250;
         internal static int Zone(float radius) => Math.Min(8, 1 + (int)(radius / Width));
 
+        internal static int LocationQuantity(int zone, string name, int quantity)
+        {
+            if (zone == 3)
+                return name.StartsWith("SunkenCrypt", StringComparison.Ordinal) ? 0 : Math.Min(400, quantity);
+            if (zone != 1 && zone != 2) return quantity;
+
+            // Limit surface structures without thinning dungeons, traders or runestones.
+            bool structure = name.StartsWith("Wood", StringComparison.Ordinal)
+                || name.StartsWith("Stone", StringComparison.Ordinal)
+                || name.StartsWith("Ruin", StringComparison.Ordinal)
+                || name.StartsWith("Dolmen", StringComparison.Ordinal)
+                || name.StartsWith("ShipSetting", StringComparison.Ordinal)
+                || name.StartsWith("FortressRuins", StringComparison.Ordinal)
+                || name.StartsWith("AbandonedLogCabin", StringComparison.Ordinal);
+            if (zone == 1) return Math.Min(structure ? 1 : 12, quantity);
+
+            int capped = Math.Min(110, quantity);
+            return structure && capped > 0 ? Math.Max(1, (int)Math.Round(capped * 0.4)) : capped;
+        }
+
+        internal const int ScrapPiles = 20;
+
+        // One pile per equal slice of the third ring, alternating between its inner and outer half.
+        internal static (float x, float z) ScrapPile(int index, float turn)
+        {
+            double angle = (index + turn) * 2 * Math.PI / ScrapPiles;
+            double radius = Width * (index % 2 == 0 ? 2.25 : 2.75);
+            return ((float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)));
+        }
+
+        internal static bool NightRollDue(long last, long now) =>
+            last == 0 || now - last >= 20 * TimeSpan.TicksPerMinute;
+
+        internal static bool NightSpawn(int zone, int roll) => roll < 1 + 2 * (zone - 1); // Each of 200 outcomes represents 0.5%.
+
         private static readonly int[] Guest = { 0, 12, 7, 5, 4, 3, 2, 1 };
         private static readonly int[] OneStar = { 0, 0, 6, 10, 14, 18, 22, 27, 30 };
         private static readonly int[] TwoStars = { 0, 0, 0, 1, 2, 3, 5, 7, 10 };
@@ -22,6 +57,10 @@ namespace NorthAdventures.Content
             }
             return zone;
         }
+
+        // The Abbys and the female draugr join the local species of every zone from the third on.
+        // Checking both values keeps them away from guests in zones 1 and 2.
+        internal static bool HasRestored(int zone, int origin) => Math.Min(zone, origin) >= 3;
 
         internal static int Level(int zone, int roll) =>
             roll < TwoStars[zone] ? 3 : roll < TwoStars[zone] + OneStar[zone] ? 2 : 1;

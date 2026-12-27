@@ -7,47 +7,26 @@ namespace NorthAdventures.Patches
     [HarmonyPatch]
     internal static class Progression
     {
-        private static int requested;
-        private static float nextCheck;
-
         [HarmonyPrefix, HarmonyPatch(typeof(Minimap), "GetCompleteTexturePath")]
         private static void SeparateCache(ref string maskTextureName) => maskTextureName += "_north";
 
-        [HarmonyPostfix, HarmonyPatch(typeof(Minimap), "Awake")]
-        private static void Reset()
+        // The game's own "no map" world option hides the map and the minimap for every player.
+        [HarmonyPrefix, HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.SetStartingGlobalKeys))]
+        private static void HideMap()
         {
-            requested = 0;
-            nextCheck = 0;
+            string key = GlobalKeys.NoMap.ToString().ToLower();
+            if (!ZNet.World.m_startingGlobalKeys.Contains(key)) ZNet.World.m_startingGlobalKeys.Add(key);
         }
 
-        [HarmonyPostfix, HarmonyPatch(typeof(Minimap), "Update")]
-        private static void Discover(bool ___m_hasGenerated)
-        {
-            if (!___m_hasGenerated || !Player.m_localPlayer || !ZoneSystem.instance || Time.time < nextCheck) return;
-            nextCheck = Time.time + 2;
-            for (int i = 0; i < Bosses.Stages.Length; i++)
-            {
-                if ((requested & (1 << i)) != 0 || !ZoneSystem.instance.GetGlobalKey(Bosses.Stages[i].Key)) continue;
-                // The server resolves the saved location. Minimap.DiscoverLocation deduplicates pins.
-                Game.instance.DiscoverClosestLocation(Locations.Required[i + 2], Vector3.zero, Bosses.Stages[i].Next,
-                    (int)Minimap.PinType.Boss, false);
-                requested |= 1 << i;
-            }
-        }
+        [HarmonyPostfix, HarmonyPatch(typeof(Game), "Start")]
+        private static void Reset() => BossLantern.Reset();
 
-        // The owner invokes this once even when the ragdoll handles the regular drops.
-        [HarmonyPostfix, HarmonyPatch(typeof(CharacterDrop), "OnDeath")]
-        private static void Reward(CharacterDrop __instance, Character ___m_character)
+        [HarmonyPrefix, HarmonyPatch(typeof(Game), "RPC_DiscoverLocationResponse")]
+        private static bool AimLantern(string pinName, int pinType, Vector3 pos)
         {
-            if (!___m_character || !___m_character.IsBoss() || !___m_character.IsOwner()) return;
-            var pool = Bosses.RewardPool(___m_character.m_defeatSetGlobalKey, Random.Range(0, 100));
-            if (pool.Length == 0) return;
-
-            var item = Loot.Create(pool[Random.Range(0, pool.Length)], 1);
-            if (item == null) return;
-            item.m_cheated = __instance.m_cheated;
-            var center = ___m_character.GetCenterPoint() + __instance.transform.TransformVector(__instance.m_spawnOffset);
-            ItemDrop.DropItem(item, 1, center + Random.insideUnitSphere * 0.5f, Quaternion.identity);
+            if (pinName != BossLantern.Name) return true;
+            BossLantern.Found(pinType, pos);
+            return false;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "SpawnLocation")]

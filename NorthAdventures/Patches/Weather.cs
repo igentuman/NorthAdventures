@@ -54,18 +54,29 @@ namespace NorthAdventures.Patches
             var env = source.Clone();
             bool clear = env.m_name == "Twilight_Clear";
             bool storm = env.m_name == Storm || env.m_name == Severe;
-            env.m_ambColorDay = storm ? new Color(.42f, .43f, .45f) : new Color(.54f, .54f, .55f);
+            env.m_ambColorDay = storm ? new Color(.33f, .35f, .35f) : new Color(.54f, .54f, .55f);
             env.m_sunColorDay = new Color(1f, .93f, .81f);
-            env.m_lightIntensityDay = clear ? 1.25f : storm ? .45f : .8f;
+            env.m_lightIntensityDay = clear ? 0.85f : storm ? .45f : .75f;
             env.m_fogColorDay = storm ? new Color(.42f, .43f, .45f) : new Color(.64f, .65f, .66f);
-            env.m_fogColorSunDay = new Color(.79f, .73f, .63f);
-            env.m_ambientOcclusionColor = new Color(.06f, .055f, .05f);
+            env.m_fogColorSunDay = new Color(.69f, .63f, .53f);
+            env.m_ambientOcclusionColor = new Color(.05f, .045f, .04f);
             env.m_ambColorNight = Neutralize(env.m_ambColorNight);
             env.m_sunColorNight = Neutralize(env.m_sunColorNight);
             env.m_fogColorNight = Neutralize(env.m_fogColorNight);
             env.m_fogColorSunNight = Neutralize(env.m_fogColorSunNight);
             env.m_fogColorMorning = Neutralize(env.m_fogColorMorning);
             env.m_fogColorEvening = Neutralize(env.m_fogColorEvening);
+            // The game's tone mapping darkens dim scenes further. Each factor halves the brightness
+            // of the final picture at noon. Fog also colors the horizon, so dawn and dusk dim with it.
+            float dim = clear ? .55f : storm ? .7f : .67f;
+            env.m_lightIntensityDay *= dim;
+            env.m_ambColorDay = Dim(env.m_ambColorDay, dim);
+            env.m_fogColorDay = Dim(env.m_fogColorDay, dim);
+            env.m_fogColorSunDay = Dim(env.m_fogColorSunDay, dim);
+            env.m_fogColorMorning = Dim(env.m_fogColorMorning, dim);
+            env.m_fogColorSunMorning = Dim(env.m_fogColorSunMorning, dim);
+            env.m_fogColorEvening = Dim(env.m_fogColorEvening, dim);
+            env.m_fogColorSunEvening = Dim(env.m_fogColorSunEvening, dim);
             if (!storm)
             {
                 env.m_fogDensityDay = clear ? .003f : .007f;
@@ -74,6 +85,9 @@ namespace NorthAdventures.Patches
             }
             return env;
         }
+
+        private static Color Dim(Color color, float factor) =>
+            new Color(color.r * factor, color.g * factor, color.b * factor, color.a);
 
         private static Color Neutralize(Color color)
         {
@@ -94,9 +108,18 @@ namespace NorthAdventures.Patches
             foreach (var env in manager.m_environments)
                 if (Allowed(env.m_name))
                     entries.Add(new EnvEntry { m_environment = env.m_name, m_env = OutdoorPresets.GetValue(env, WinterLight),
-                        m_weight = env.m_name == Storm ? .75f : env.m_name == Severe ? .25f : 3f });
+                        m_weight = Weight(env.m_name) });
             return entries;
         }
+
+        // The sum stays at 7, so changing the share of clear weather does not affect the storms.
+        private static float Weight(string name) => name switch
+        {
+            "Twilight_Clear" => 1.5f,
+            Storm => .75f,
+            Severe => .25f,
+            _ => 4.5f
+        };
 
         private static readonly Func<EnvMan, List<EnvEntry>, EnvSetup> Pick =
             AccessTools.MethodDelegate<Func<EnvMan, List<EnvEntry>, EnvSetup>>(

@@ -9,8 +9,14 @@ namespace NorthAdventures.Content
 {
     internal static class Encounters
     {
-        internal static readonly int Mark = "na.encounter".GetStableHashCode();
         private static readonly int Last = "na.lastEncounter".GetStableHashCode();
+        private static readonly int LastNight = "na.lastNightEncounter".GetStableHashCode();
+        private static readonly HashSet<string> NightSpecies = new HashSet<string>
+        {
+            "Charred_Melee_Dyrnwyn", "Fenring_Cultist_Hildir", "Skeleton_Hildir", "ElakingMole",
+            "Bat", "Fenring", "Wraith", "Skeleton_Poison"
+        };
+
         private delegate bool Check(SpawnSystem system, Spawn rule, ref Vector3 point);
         private static readonly Check Valid = AccessTools.MethodDelegate<Check>(
             AccessTools.Method(typeof(SpawnSystem), "IsSpawnPointGood"));
@@ -19,24 +25,77 @@ namespace NorthAdventures.Content
                 AccessTools.Method(typeof(SpawnSystem), "HaveInstanceInRange"));
         private static readonly List<ZDO> Population = new List<ZDO>();
 
-        private static int Weight(string name)
+        private static int Weight(string name, int origin)
         {
+            // Common in the swamp set, a lone straggler further out.
+            if (name == Creatures.DraugrFem) return origin == 3 ? 3 : 1;
             switch (name)
             {
                 case "Bjorn": case "Troll": case "Abomination": case "Writhan":
                 case "StoneGolem": case "Lox": case "GoblinBrute": case "Unbjorn":
                 case "Gjall": case "SeekerBrute": case "Morgen_NonSleeping": case "FallenValkyrie":
-                case "JotunWarrior": case "JotunWitch": case "Barka": return 1;
-                case "Greydwarf_Elite": case "Greydwarf_Shaman": case "Draugr_Elite": case "Wraith":
-                case "BlobElite": case "Fenring": case "Hatchling": case "Deathsquito": case "Seeker":
+                case "JotunWarrior": case "JotunWitch": case "Barka":
+                case Creatures.Abbys: return 1;
+                case "Greydwarf_Elite": case "Greydwarf_Shaman": case "Draugr_Elite":
+                case "BlobElite": case "Hatchling": case "Deathsquito": case "Seeker":
                 case "Asksvin": case "Charred_Melee": case "ElakingLantern": case "Moose":
                 case "Greydwarf_Shaman_Frozen": return 3;
                 default: return 6;
             }
         }
 
+        internal static bool Excluded(GameObject prefab)
+        {
+            if (!prefab) return false;
+            switch (prefab.name)
+            {
+                case "Deer": case "Deer_White": case "Boar": case "Boar_piggy":
+                case "Leech": case "Leech_cave": case "Neck": case "Greyling": return true;
+                default: return false;
+            }
+        }
+
         internal static bool Ambient(Spawn rule) => !rule.m_prefab || !rule.m_prefab.GetComponent<Character>()
             || !string.IsNullOrEmpty(rule.m_requiredPersistentEvent);
+
+        internal static void TryNight(SpawnSystem system, Player player)
+        {
+            var position = player.transform.position;
+            if (!ZoneSystem.GetZone(position).Equals(ZoneSystem.GetZone(system.transform.position)) ||
+                player.InInterior() || player.IsDead() || player.IsTeleporting()) return;
+
+            // The player owns the timer even when another client owns the terrain sector.
+            var view = player.GetComponent<ZNetView>();
+            if (!view.IsValid() || !view.IsOwner()) return;
+            var owner = view.GetZDO();
+            long now = ZNet.instance.GetTime().Ticks;
+            long last = owner.GetLong(LastNight);
+            if (!Rules.NightRollDue(last, now)) return;
+            owner.Set(LastNight, now);
+
+            int zone = Rules.Zone(Utils.LengthXZ(position));
+            foreach (string name in NightSpecies)
+            {
+                if (!Rules.NightSpawn(zone, Random.Range(0, 200))) continue;
+                var prefab = ZNetScene.instance.GetPrefab(name);
+                if (!prefab)
+                {
+                    Plugin.Log.LogWarning($"Missing night spawn prefab {name}");
+                    continue;
+                }
+                var rule = new Spawn { m_prefab = prefab, m_biome = Heightmap.Biome.DeepNorth, m_minAltitude = 0f };
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    var point = position + Quaternion.Euler(0, Random.Range(0f, 360f), 0)
+                        * Vector3.forward * Random.Range(40f, 80f);
+                    if (!Valid(system, rule, ref point)) continue;
+                    point.y += name == "Bat" || name == "Wraith" ? 5f : rule.m_groundOffset;
+                    var mob = UnityEngine.Object.Instantiate(prefab, point, Quaternion.identity);
+                    if (mob.TryGetComponent<MonsterAI>(out var monster)) monster.SetDespawnInDay(true);
+                    break;
+                }
+            }
+        }
 
         internal static void TryGroup(SpawnSystem system, List<Player> players, ZDO owner, DateTime now)
         {
@@ -55,13 +114,13 @@ namespace NorthAdventures.Content
                     * Vector3.forward * distance;
                 int zone = Rules.Zone(Utils.LengthXZ(center));
                 int origin = Rules.Origin(zone, Random.Range(0, 100));
-                var selected = Choose(system, center, origin, distance);
+                var selected = Choose(system, center, zone, origin, distance);
                 if (selected == null)
                 {
                     Plugin.Log.LogDebug($"Encounter zone={zone} origin={origin} spawned=0");
                     continue;
                 }
-                int weight = Weight(selected.m_prefab.name);
+                int weight = Weight(selected.m_prefab.name, origin);
                 int count = Random.Range(1, weight == 6 ? 4 : weight == 3 ? 3 : 2);
                 if (selected.m_maxSpawned > 0)
                     count = Mathf.Min(count, selected.m_maxSpawned - SpawnSystem.GetNrOfZDOInstances(selected.m_prefab, Population));
@@ -74,7 +133,6 @@ namespace NorthAdventures.Content
                     point.y += selected.m_groundOffset + Random.Range(0, selected.m_groundOffsetRandom);
                     var mob = UnityEngine.Object.Instantiate(selected.m_prefab, point, Quaternion.identity);
                     var zdo = mob.GetComponent<ZNetView>().GetZDO();
-                    zdo.Set(Mark, true);
                     Population.Add(zdo);
                     spawned++;
                     if (selected.m_maxLevel > 1)
@@ -94,20 +152,28 @@ namespace NorthAdventures.Content
             Population.Clear();
         }
 
-        private static Spawn? Choose(SpawnSystem system, Vector3 center, int origin, float distance)
+        private static IEnumerable<Spawn> Species(SpawnSystem system, int zone, int origin)
+        {
+            foreach (var list in system.m_spawnLists)
+            foreach (var rule in list.m_spawners)
+            {
+                if (!rule.m_enabled || !rule.m_prefab || Excluded(rule.m_prefab) || NightSpecies.Contains(rule.m_prefab.name)) continue;
+                // Later global keys also unlock night raids by foreign species in the
+                // meadows. Those rules must not make greydwarfs local to the start.
+                if (rule.m_prefab.name.StartsWith("Greydwarf") && rule.m_biome == Heightmap.Biome.Meadows) continue;
+                if (rule.m_biome == Locations.Biomes[origin]) yield return rule;
+            }
+            if (!Rules.HasRestored(zone, origin)) yield break;
+            foreach (var rule in Creatures.Spawns) yield return rule;
+        }
+
+        private static Spawn? Choose(SpawnSystem system, Vector3 center, int zone, int origin, float distance)
         {
             int sum = 0;
             Spawn? selected = null;
             var seen = new HashSet<GameObject>();
-            foreach (var list in system.m_spawnLists)
-            foreach (var rule in list.m_spawners)
+            foreach (var rule in Species(system, zone, origin))
             {
-                if (!rule.m_enabled || !rule.m_prefab) continue;
-                // Later global keys also unlock night raids by foreign species in the
-                // meadows. Those rules must not make greydwarfs local to the start.
-                if (rule.m_prefab.name.StartsWith("Greydwarf") && rule.m_biome == Heightmap.Biome.Meadows) continue;
-                if (rule.m_biome != Locations.Biomes[origin] &&
-                    !(origin == 1 && rule.m_prefab.name == "Deer")) continue;
                 if (Ambient(rule) || rule.m_prefab.GetComponent<Character>().m_boss || seen.Contains(rule.m_prefab)) continue;
                 if (!rule.m_spawnAtNight && EnvMan.IsNight() || !rule.m_spawnAtDay && EnvMan.IsDay() ||
                     !string.IsNullOrEmpty(rule.m_requiredGlobalKey) && !ZoneSystem.instance.GetGlobalKey(rule.m_requiredGlobalKey) ||
@@ -125,7 +191,9 @@ namespace NorthAdventures.Content
                 if (!Valid(system, candidate, ref point)) continue;
                 // Weighted reservoir over eligible species, independent of duplicate spawn rules.
                 seen.Add(rule.m_prefab);
-                int weight = Weight(rule.m_prefab.name);
+                // Scale only selection weights so group sizes stay unchanged.
+                string name = rule.m_prefab.name;
+                int weight = Weight(name, origin) * (name == "Seeker" || name == "Gjall" ? 1 : 2);
                 sum += weight;
                 if (Random.Range(0, sum) < weight) selected = candidate;
             }

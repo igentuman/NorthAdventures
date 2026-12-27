@@ -15,8 +15,11 @@
         <Reference Include="$(ManagedDir)/SoftReferenceableAssets.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/UnityEngine.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/UnityEngine.CoreModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.AudioModule.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/assembly_valheim.dll" Private="false" ExternallyResolved="true" />
         <Reference Include="$(ManagedDir)/assembly_utils.dll" Private="false" ExternallyResolved="true" />
+        <Reference Include="$(ManagedDir)/Splatform.dll" Private="false" ExternallyResolved="true" />
     </ItemGroup>
 
     <ItemGroup>

@@ -9,10 +9,24 @@ namespace NorthAdventures.Patches
     internal static class Spawning
     {
         [HarmonyPrefix, HarmonyPatch(typeof(SpawnSystem), "UpdateSpawning")]
-        private static bool AllowGroups(SpawnSystem __instance) => !Weather.SevereAt(__instance);
+        private static bool AllowGroups(SpawnSystem __instance, ZNetView ___m_nview)
+        {
+            if (Weather.SevereAt(__instance)) return false;
+            if (___m_nview.IsValid() && Player.m_localPlayer && !SpawnSystem.m_nospawn && EnvMan.IsNight())
+                Encounters.TryNight(__instance, Player.m_localPlayer);
+            return true;
+        }
 
         [HarmonyPrefix, HarmonyPatch(typeof(CreatureSpawner), "UpdateSpawner")]
         private static bool AllowResident(CreatureSpawner __instance) => !Weather.SevereAt(__instance);
+
+        // A weighted group can pick a different spawner from the one running UpdateSpawner.
+        [HarmonyPrefix, HarmonyPatch(typeof(CreatureSpawner), "Spawn")]
+        private static bool AllowSpecies(CreatureSpawner __instance) => !Encounters.Excluded(__instance.m_creaturePrefab);
+
+        [HarmonyPostfix, HarmonyPatch(typeof(SpawnArea), "Awake")]
+        private static void FilterArea(SpawnArea __instance) =>
+            __instance.m_prefabs.RemoveAll(entry => Encounters.Excluded(entry.m_prefab));
 
         [HarmonyPrefix, HarmonyPatch(typeof(SpawnArea), "UpdateSpawn")]
         private static bool AllowReinforcements(SpawnArea __instance) => !Weather.SevereAt(__instance);
@@ -22,10 +36,14 @@ namespace NorthAdventures.Patches
         private static void ReplaceGroups(SpawnSystem __instance, ref List<SpawnSystem.SpawnData> spawners,
             DateTime currentTime, bool eventSpawners, string groupSalt, ZNetView ___m_nview, List<Player> ___m_tempNearPlayers)
         {
-            if (eventSpawners || groupSalt != "b_") return;
+            if (eventSpawners || groupSalt != "b_")
+            {
+                spawners = spawners.FindAll(rule => !Encounters.Excluded(rule.m_prefab));
+                return;
+            }
             if (spawners == __instance.m_spawnLists[0].m_spawners)
                 Encounters.TryGroup(__instance, ___m_tempNearPlayers, ___m_nview.GetZDO(), currentTime);
-            spawners = spawners.FindAll(Encounters.Ambient);
+            spawners = spawners.FindAll(rule => !Encounters.Excluded(rule.m_prefab) && Encounters.Ambient(rule));
             for (int i = 0; i < spawners.Count; i++)
             {
                 var rule = spawners[i];
@@ -35,20 +53,6 @@ namespace NorthAdventures.Patches
                 adjusted.m_spawnChance *= 0.5f;
                 spawners[i] = adjusted;
             }
-        }
-
-        [HarmonyPostfix, HarmonyPatch(typeof(BaseAI), nameof(BaseAI.IsEnemy), typeof(Character), typeof(Character))]
-        private static void IgnoreFaction(Character a, Character b, ref bool __result)
-        {
-            if (__result && Wild(a) && Wild(b)) __result = false;
-        }
-
-        private static bool Wild(Character mob)
-        {
-            if (mob.IsPlayer() || !mob.TryGetComponent<ZNetView>(out var view) ||
-                view.GetZDO()?.GetBool(Encounters.Mark) != true) return false;
-            return !mob.IsTamed() && !mob.InInterior() &&
-                !(mob.GetBaseAI() is MonsterAI monster && monster.IsEventCreature());
         }
     }
 }

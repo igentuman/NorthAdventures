@@ -30,6 +30,36 @@ namespace NorthAdventures.Patches
                 Plugin.Log.LogWarning("Missing or unsupported snow shaders. Rebuild northadventures_winter.");
         }
 
+        // Wait for both ClutterSystem and the snow shaders to finish Awake.
+        [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "Start")]
+        private static void Reeds()
+        {
+            var clutter = ClutterSystem.instance;
+            if (!clutter || !leaves || WorldGenerator.instance?.m_world.m_menu != false) return;
+            var reeds = clutter.m_clutter.Find(c => c.m_instanced && c.m_prefab && c.m_prefab.name == "instanced_vass");
+            if (reeds == null || !reeds.m_prefab.TryGetComponent<InstanceRenderer>(out var source) ||
+                !source.m_material || !source.m_material.mainTexture) return;
+
+            // Keep the template inactive while allowing the grass system's copies to spawn active.
+            var root = new GameObject("NA_Reeds");
+            root.SetActive(false);
+            root.transform.SetParent(clutter.transform, false);
+            var prefab = Object.Instantiate(source, root.transform);
+            var material = new Material(source.m_material) { mainTexture = Frost(source.m_material.mainTexture) };
+            material.color = new Color(1.35f, 1.55f, 1.7f);
+            material.SetFloat("_SwayDistance", .02f);
+            Variants.Add(source.m_material, material);
+            prefab.m_material = material;
+            clutter.m_clutter.Add(new ClutterSystem.Clutter
+            {
+                m_name = root.name, m_biome = Heightmap.Biome.DeepNorth,
+                m_prefab = prefab.gameObject, m_instanced = true,
+                m_minAlt = -.35f, m_maxAlt = .7f, m_maxTilt = 23,
+                m_scaleMin = .9f, m_scaleMax = 1.35f, m_amount = 24,
+                m_fractalScale = 4, m_fractalTresholdMin = 1.1f, m_fractalTresholdMax = 3
+            });
+        }
+
         [HarmonyPostfix, HarmonyPatch(typeof(ZNetScene), "OnDestroy")]
         private static void Clear()
         {
@@ -223,7 +253,8 @@ namespace NorthAdventures.Patches
             bool tree = !bare && shader == "Custom/Vegetation" && mat.GetFloat("_SwayDistance") > 0 &&
                 mat.GetFloat("_Cull") == 0 && !mat.name.Contains("Snow");
             bool building = structure && (shader == "Custom/Piece" || mat.name == "GoblinVillage_Cloth");
-            if (!tree && !bare && !building && shader != "Custom/StaticRock") return null;
+            bool mud = shader == "Custom/Trilinearmap" && mat.name == "mudpile";
+            if (!tree && !bare && !building && !mud && shader != "Custom/StaticRock") return null;
             if (tree ? !leaves : !surface!.isSupported) return null;
             if (Variants.TryGetValue(mat, out var copy)) return copy;
             if (!mat.mainTexture) return null;
@@ -237,7 +268,7 @@ namespace NorthAdventures.Patches
                 copy.shader = surface;
                 if (bare) copy.SetFloat("_SnowBias", mat.name.EndsWith("_branch") ? .5f : .26f);
                 // Rock alpha can encode surface data rather than transparency.
-                if (shader == "Custom/StaticRock") copy.SetFloat("_Cutoff", 0);
+                if (mud || shader == "Custom/StaticRock") copy.SetFloat("_Cutoff", 0);
             }
             Variants.Add(mat, copy);
             return copy;

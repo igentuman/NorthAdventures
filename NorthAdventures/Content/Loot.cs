@@ -21,11 +21,12 @@ namespace NorthAdventures.Content
         private static readonly string[] Offerings = { "TrophyDeer", "AncientSeed", "WitheredBone", "DragonEgg",
             "GoblinTotem", "DvergrKeyFragment", "BellFragment", "HatefulBlood" };
         private static readonly string[][] Materials = {
-            new[] { "LeatherScraps", "DeerHide", "Feathers", "Honey", "QueenBee", "Resin", "Dandelion",
+            new[] { "LeatherScraps", "RawMeat", "TrophyBoar", "DeerHide", "DeerMeat", "TrophyDeerWhite",
+                "NeckTail", "Feathers", "Honey", "QueenBee", "Resin", "Dandelion",
                 "BeechSeeds", "BirchSeeds", "Acorn", "FreshSeaweed", "Fish1", "Fish2" },
             new[] { "FineWood", "RoundLog", "CarrotSeeds", "Thistle", "SurtlingCore", "Chitin", "PineCone",
                 "FirCone", "CopperOre", "TinOre", "BoneFragments", "GreydwarfEye", "Fish3", "Fish5" },
-            new[] { "Turnip", "TurnipSeeds", "Chain", "ElderBark", "Guck", "Bloodbag", "Entrails",
+            new[] { "Turnip", "TurnipSeeds", "Chain", "ElderBark", "Guck", "Bloodbag", "TrophyLeech", "Entrails",
                 "IronScrap", "Ooze", "SerpentMeat", "SerpentScale", "TrophySerpent", "Fish6" },
             new[] { "OnionSeeds", "Obsidian", "WolfPelt", "WolfFang", "FreezeGland", "Crystal",
                 "SilverOre", "WolfHairBundle", "Fish4_cave", "Fish7" },
@@ -61,7 +62,8 @@ namespace NorthAdventures.Content
         {
             string key = "NA.starter." + ZNet.instance.GetWorldUID();
             if (player.m_customData.ContainsKey(key)) return;
-            foreach (var (name, count) in new[] { (Frost, 1), ("Wood", 10), ("Stone", 5), ("Torch", 1) })
+            foreach (var (name, count) in new[] { (Frost, 1), ("Wood", 10), ("Stone", 5), ("Torch", 1),
+                (BossLantern.Name, 1) })
             {
                 var item = Create(name, count);
                 if (item == null) continue;

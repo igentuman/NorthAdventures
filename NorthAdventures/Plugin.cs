@@ -1,5 +1,6 @@
 ﻿using BepInEx;
 using HarmonyLib;
+using Jotunn.Managers;
 using Jotunn.Utils;
 
 namespace NorthAdventures
@@ -11,7 +12,7 @@ namespace NorthAdventures
     {
         public const string PluginGuid = "com.igentuman.north_adventures";
         public const string PluginName = "NorthAdventures";
-        public const string PluginVersion = "1.0.0";
+        public const string PluginVersion = "1.0.2";
 
         internal static BepInEx.Logging.ManualLogSource Log { get; private set; } = null!;
 
@@ -21,6 +22,10 @@ namespace NorthAdventures
         {
             Log = Logger;
             _harmony.PatchAll(typeof(Plugin).Assembly);
+            PrefabManager.OnVanillaPrefabsAvailable += Content.BossLantern.Register;
+            PrefabManager.OnVanillaPrefabsAvailable += Content.Sled.Register;
+            PrefabManager.OnVanillaPrefabsAvailable += Content.IceCrystals.Register;
+            PrefabManager.OnVanillaPrefabsAvailable += Content.Creatures.Register;
             Logger.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 

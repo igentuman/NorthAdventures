@@ -12,7 +12,7 @@ namespace NorthAdventures
     {
         public const string PluginGuid = "com.igentuman.north_adventures";
         public const string PluginName = "NorthAdventures";
-        public const string PluginVersion = "1.0.2";
+        public const string PluginVersion = "1.0.5";
 
         internal static BepInEx.Logging.ManualLogSource Log { get; private set; } = null!;
 
@@ -21,11 +21,15 @@ namespace NorthAdventures
         private void Awake()
         {
             Log = Logger;
+            Translations.Register();
             _harmony.PatchAll(typeof(Plugin).Assembly);
             PrefabManager.OnVanillaPrefabsAvailable += Content.BossLantern.Register;
+            PrefabManager.OnVanillaPrefabsAvailable += Content.EikthyrCape.Register;
             PrefabManager.OnVanillaPrefabsAvailable += Content.Sled.Register;
             PrefabManager.OnVanillaPrefabsAvailable += Content.IceCrystals.Register;
             PrefabManager.OnVanillaPrefabsAvailable += Content.Creatures.Register;
+            // Uses the female draugr registered above.
+            PrefabManager.OnVanillaPrefabsAvailable += Content.Hordes.Register;
             Logger.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 

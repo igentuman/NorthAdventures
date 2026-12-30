@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace NorthAdventures.Content
 {
-    // Two creatures the game contains but never lets loose: the unfinished Void and a female
+    // Two roaming creatures the game contains but never lets loose: the unfinished Void and a female
     // draugr whose trophy nobody drops.
     internal static class Creatures
     {
@@ -19,8 +19,30 @@ namespace NorthAdventures.Content
         internal static void Register()
         {
             PrefabManager.OnVanillaPrefabsAvailable -= Register;
+            RegisterReto();
             Allow(CreateAbbys(), 1, 60);
             Allow(CreateDraugr(), 4, 10);
+        }
+
+        internal const string Reto = "NA_MorkhallaReto";
+        internal const string Sword = "SwordDyrnwyn";
+
+        private static void RegisterReto()
+        {
+            // Keep the Ashlands encounter and its hilt fragment unchanged.
+            var reto = PrefabManager.Instance.CreateClonedPrefab(Reto, "Charred_Melee_Dyrnwyn");
+            var sword = Find(Sword);
+            if (!reto || !sword)
+            {
+                Plugin.Log.LogError("Cannot register Lord Reto in Morkhalla.");
+                return;
+            }
+            reto.GetComponent<Character>().m_defeatSetGlobalKey = Bosses.RetoDefeated;
+            reto.GetComponent<CharacterDrop>().m_drops = new List<CharacterDrop.Drop>
+            {
+                new CharacterDrop.Drop { m_prefab = sword, m_dontScale = true, m_levelMultiplier = false }
+            };
+            PrefabManager.Instance.AddPrefab(reto);
         }
 
         private static void Allow(GameObject? prefab, int limit, float distance)
@@ -103,7 +125,7 @@ namespace NorthAdventures.Content
             nova.m_aiAttackInterval = 10;
 
             var mob = prefab.GetComponent<Humanoid>();
-            mob.m_name = "Abbys";
+            mob.m_name = "$na_abbys";
             // It takes half damage from weapons.
             mob.m_health = 300;
             mob.m_damageModifiers.m_frost = HitData.DamageModifier.Resistant;

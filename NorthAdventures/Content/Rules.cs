@@ -7,6 +7,13 @@ namespace NorthAdventures.Content
         internal const int Width = 1250;
         internal static int Zone(float radius) => Math.Min(8, 1 + (int)(radius / Width));
 
+        internal static bool IsDeerOrBoar(string name) =>
+            name == "Deer" || name == "Deer_White" || name == "Boar" || name == "Boar_piggy";
+
+        internal static bool Excluded(string name, int zone) =>
+            name == "Leech" || name == "Leech_cave" || name == "Neck" || name == "Greyling" ||
+            (zone > 2 && IsDeerOrBoar(name));
+
         internal static int LocationQuantity(int zone, string name, int quantity)
         {
             if (zone == 3)
@@ -36,6 +43,20 @@ namespace NorthAdventures.Content
             double radius = Width * (index % 2 == 0 ? 2.25 : 2.75);
             return ((float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)));
         }
+
+        internal const int HordeCell = 1000, HordeDays = 7, HordeMin = 30, HordeMax = 50;
+
+        // The map is split into square cells. Every cell gets a new random place for its horde each week.
+        internal static int HordeCellOf(float coordinate) => (int)Math.Floor(coordinate / HordeCell);
+
+        // Every client has to find the same place, so the seed must not depend on the runtime's hash codes.
+        internal static Random HordeRandom(int seed, int cellX, int cellZ, int week) =>
+            new Random(unchecked(((seed * 397 ^ cellX) * 397 ^ cellZ) * 397 ^ week));
+
+        internal static bool HordeArcher(int roll) => roll < 4;
+
+        // Skeletons fill the hordes near the start. The tougher draugr make up to 60% further out.
+        internal static bool HordeDraugr(int zone, int roll) => roll < Math.Min(60, 10 * zone);
 
         internal static bool NightRollDue(long last, long now) =>
             last == 0 || now - last >= 20 * TimeSpan.TicksPerMinute;

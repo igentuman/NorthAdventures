@@ -27,7 +27,7 @@ Both winter bundles include both recordings. Unity imports them as mono for posi
 
 ## Models
 
-Run `blender --background --factory-startup --python tools/SledModel/sled.py` from the repository root to regenerate `NA_Sled.zip` before rebuilding the bundle. The sled faces +Z, with the runner soles at Y = 0. All wood, including the modules' boards and barrel, uses the material slot `NA_SledWood`. The plugin replaces that slot with the cart material and displays up to four cargo crates from the game. The other textures are shrunk to the cart texture's pixel size and imported without filtering. Blender previews use the fallback wood and show all four modules. The stove, embers, sleeping shelf, cauldron and mead kit are separate meshes. Keep their origins aligned with the sled so hammer previews snap to the correct positions.
+Run `blender --background --factory-startup --python tools/SledModel/sled.py` from the repository root to regenerate `NA_Sled.zip` before rebuilding the bundle. The sled faces +Z, with the runner soles at Y = 0. All wood, including the modules' boards and barrel, uses the material slot `NA_SledWood`. The plugin replaces that slot with the cart material and displays up to four cargo crates from the game. The other textures are shrunk to the cart texture's pixel size and imported without filtering. Blender previews use the fallback wood and show all five modules. The stove, embers, sleeping shelf, rear workbench, cauldron and mead kit are separate meshes. Keep their origins aligned with the sled so hammer previews snap to the correct positions.
 
 | Name for `LoadAsset<GameObject>` | Size | Origin |
 | --- | --- | --- |

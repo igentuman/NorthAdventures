@@ -36,7 +36,9 @@ public class SnowLab : BaseUnityPlugin
     static readonly bool Sleds = Impacts || Environment.GetEnvironmentVariable("SNOWLAB_SLED") == "1";
     static readonly bool Crystals = Environment.GetEnvironmentVariable("SNOWLAB_CRYSTALS") == "1";
     static readonly bool Scrap = Environment.GetEnvironmentVariable("SNOWLAB_SCRAP") == "1";
+    static readonly bool Horde = Environment.GetEnvironmentVariable("SNOWLAB_HORDE") == "1";
     static readonly bool Undead = Environment.GetEnvironmentVariable("SNOWLAB_UNDEAD") == "1";
+    static readonly bool Sky = Environment.GetEnvironmentVariable("SNOWLAB_SKY") == "1";
     static readonly bool Buried = Environment.GetEnvironmentVariable("SNOWLAB_DRIFTS") == "sites";
     static readonly bool Drifts = Buried || Environment.GetEnvironmentVariable("SNOWLAB_DRIFTS") == "1";
     // Placed on natural terrain in rings where the snow is deepest.
@@ -60,7 +62,12 @@ public class SnowLab : BaseUnityPlugin
         LateUpdate();
         // The reference series needs the game's own Deep North, so drop every mod patch.
         if (Vanilla) Harmony.UnpatchID("com.igentuman.north_adventures");
-        new Harmony("com.igentuman.snowlab").PatchAll(typeof(SnowLab).Assembly);
+        var harmony = new Harmony("com.igentuman.snowlab");
+        harmony.PatchAll(typeof(SnowLab).Assembly);
+        // Builds before 1.0.3 have no hordes.
+        var hordes = AccessTools.TypeByName("NorthAdventures.Content.Hordes");
+        if (!Horde && hordes != null)
+            harmony.Patch(AccessTools.Method(hordes, "TrySpawn"), new HarmonyMethod(typeof(SnowLab), nameof(SkipGroups)));
         StartCoroutine(Run());
     }
 
@@ -72,7 +79,7 @@ public class SnowLab : BaseUnityPlugin
 
     // A roaming frost troll can demolish the village during a capture.
     [HarmonyPrefix, HarmonyPatch(typeof(SpawnSystem), "UpdateSpawning")]
-    static bool SkipGroups() => false;
+    static bool SkipGroups() => Horde;
 
     static CreatureSpawner? testSpawner;
 
@@ -85,7 +92,7 @@ public class SnowLab : BaseUnityPlugin
     [HarmonyPostfix, HarmonyPatch(typeof(WorldGenerator), nameof(WorldGenerator.GetBiomeHeight))]
     static void Level(WorldGenerator __instance, float wy, ref float __result, ref Color mask)
     {
-        if (Mountains || Drifts || Crystals || Scrap || __instance.m_world.m_name != "SnowLab") return;
+        if (Mountains || Drifts || Crystals || Scrap || Horde || __instance.m_world.m_name != "SnowLab") return;
         if (Sleds)
         {
             // Keeps the natural deep snow and replaces only the ground under it.
@@ -100,7 +107,7 @@ public class SnowLab : BaseUnityPlugin
     static void Arrange(ZoneSystem __instance)
     {
         var zones = __instance;
-        if (!Drifts && !Crystals && !Scrap) zones.m_vegetation.Clear();
+        if (!Drifts && !Crystals && !Scrap && !Horde) zones.m_vegetation.Clear();
         foreach (var location in zones.m_locations) location.m_quantity = 0;
         var register = AccessTools.Method(typeof(ZoneSystem), "RegisterLocation");
         // Without the mod nothing reserves the start, and the first spawn waits for it forever.
@@ -110,7 +117,7 @@ public class SnowLab : BaseUnityPlugin
             foreach (var site in DeepSites)
                 register.Invoke(zones, new object[] { zones.m_locations.First(l => l.m_prefabName == site.name && l.m_enable),
                     new Vector3(site.x, WorldGenerator.instance.GetHeight(site.x, site.z), site.z), false });
-        if (Mountains || Drifts || Crystals || Scrap || Sleds) return;
+        if (Mountains || Drifts || Crystals || Scrap || Horde || Sleds) return;
         foreach (var site in Sites)
         {
             var location = zones.m_locations.First(l => l.m_prefabName == site.name && l.m_enable);
@@ -146,13 +153,16 @@ public class SnowLab : BaseUnityPlugin
         bool walk = Environment.GetEnvironmentVariable("SNOWLAB_WALK") == "1";
         if (Environment.GetEnvironmentVariable("SNOWLAB_STORM") == "1") yield return StormCheck();
         else if (Environment.GetEnvironmentVariable("SNOWLAB_AGGRO") == "1") yield return AggroCheck();
+        else if (Environment.GetEnvironmentVariable("SNOWLAB_STEALTH") == "1") yield return StealthCheck();
         else if (Hats) yield return HatShots(walk);
         else if (Frost) yield return FrostShots();
         else if (Lantern) yield return LanternCheck(walk);
         else if (Sleds) yield return SledCheck(walk);
         else if (Crystals) yield return CrystalCheck(walk);
         else if (Scrap) yield return ScrapCheck(walk);
+        else if (Horde) yield return HordeCheck(walk);
         else if (Undead) yield return UndeadCheck(walk);
+        else if (Sky) yield return SkyShots(walk);
         else if (Buried) yield return BuriedShots();
         else if (Drifts) yield return DriftShots(walk);
         else yield return Mountains ? MountainShots(walk) : SiteShots(walk);
@@ -215,8 +225,67 @@ public class SnowLab : BaseUnityPlugin
         var dvergr = Place("Dverger", 8, 4000);
         var draugr = Place("Draugr", 11, 4000);
         Check("Dungeon", dvergr.InInterior() && draugr.InInterior() && BaseAI.IsEnemy(dvergr, draugr) &&
-            !dvergr.GetBaseAI().IsEnemy(draugr) && !draugr.GetBaseAI().IsEnemy(dvergr));
+            dvergr.GetBaseAI().IsEnemy(draugr) && !draugr.GetBaseAI().IsEnemy(dvergr));
+        Check("Dvergr find draugr", BaseAI.FindClosestEnemy(dvergr, dvergr.transform.position, 10) == draugr);
+        foreach (var name in new[] { "Deer", "Deer_White", "Hare", "Seal", "DvergerMage", "Boar", "Eikthyr" })
+        {
+            var mob = Place(name, 12, 4000);
+            bool enemy = name == "Boar" || name == "Eikthyr";
+            Check($"Dvergr vs {name}", dvergr.GetBaseAI().IsEnemy(mob) == enemy &&
+                BaseAI.IsEnemy(dvergr, mob) == enemy);
+        }
         Check("Neutral Dvergr", !dvergr.GetBaseAI().IsEnemy(player));
+    }
+
+    static IEnumerator StealthCheck()
+    {
+        var player = Player.m_localPlayer;
+        var stand = Point(32, -32);
+        while (!player.TeleportTo(stand + Vector3.up, Quaternion.identity, true)) yield return null;
+        while (player.IsTeleporting() || !ZoneSystem.instance.IsActiveAreaLoaded()) yield return null;
+        yield return new WaitForSeconds(5);
+        player.SetGhostMode(false);
+        using var report = new StreamWriter(Path.Combine(output, "stealth.txt")) { AutoFlush = true };
+        void Check(string what, bool ok)
+        {
+            report.WriteLine(what + (ok ? " OK" : " FAILED"));
+            if (!ok) File.WriteAllText(Path.Combine(output, "failed"), "Check stealth.txt");
+        }
+        Character Place(string name)
+        {
+            var mob = Instantiate(ZNetScene.instance.GetPrefab(name), stand + new Vector3(0, .5f, 8), Quaternion.identity)
+                .GetComponent<Character>();
+            // Keep the distance and viewing angle fixed during the weather changes.
+            mob.GetBaseAI().enabled = false;
+            mob.GetComponent<Rigidbody>().isKinematic = true;
+            return mob;
+        }
+        bool Sees(Character mob, float range, float angle, float turn, bool alerted = false)
+        {
+            var to = player.transform.position - mob.transform.position;
+            to.y = 0;
+            mob.transform.rotation = Quaternion.LookRotation(to) * Quaternion.Euler(0, turn, 0);
+            return BaseAI.CanSeeTarget(mob.transform, mob.m_eye.position, range, angle, alerted, true, player);
+        }
+        float Far(Character mob) => Vector3.Distance(player.transform.position, mob.transform.position);
+
+        var troll = Place("Troll");
+        foreach (var (weather, range, angle) in new[] { ("Twilight_Clear", .8f, .85f), ("Twilight_Snow", .65f, .7f),
+                     ("Twilight_SnowStorm", .45f, .6f), ("NA_SevereSnowStorm", .3f, .5f) })
+        {
+            EnvMan.instance.SetForceEnvironment(weather);
+            float limit = Time.time + 30;
+            while (EnvMan.instance.GetCurrentEnvironment().m_name != weather && Time.time < limit) yield return null;
+            Check(weather, EnvMan.instance.GetCurrentEnvironment().m_name == weather);
+            float edge = Far(troll) / range;
+            Check($"Range {range}", Sees(troll, edge * 1.05f, 90, 0) && !Sees(troll, edge * .95f, 90, 0));
+            Check($"Angle {angle}", Sees(troll, 100, 90, 90 * angle - 5) && !Sees(troll, 100, 90, 90 * angle + 5));
+            Check("Alerted", Sees(troll, Far(troll) * 1.05f, 90, 150, true));
+        }
+        Destroy(troll.gameObject);
+        yield return null;
+        var boss = Place("Eikthyr");
+        Check("Boss", Sees(boss, Far(boss) * 1.05f, 90, 85));
     }
 
     static IEnumerator StormCheck()
@@ -271,19 +340,27 @@ public class SnowLab : BaseUnityPlugin
         Check("Whirls visible", GameObject.Find("NA_SnowWhirl"));
         var source = scene.m_prefabs.First(g => g && g.TryGetComponent<CreatureSpawner>(out var spawner)
             && spawner.m_spawnGroupID == 0);
-        testSpawner = Instantiate(source, player.transform.position + Vector3.left * 8, Quaternion.identity)
-            .GetComponent<CreatureSpawner>();
-        testSpawner.CancelInvoke();
-        var hare = scene.GetPrefab("Hare");
-        testSpawner.m_creaturePrefab = hare;
-        testSpawner.m_spawnAtNight = testSpawner.m_spawnAtDay = testSpawner.m_spawnInPlayerBase = true;
-        testSpawner.m_requiredGlobalKey = testSpawner.m_blockingGlobalKey = "";
-        testSpawner.m_triggerNoise = 0;
-        testSpawner.m_triggerDistance = 60;
         var tick = AccessTools.Method(typeof(CreatureSpawner), "UpdateSpawner");
-        var zdo = testSpawner.GetComponent<ZNetView>().GetZDO();
-        tick.Invoke(testSpawner, null);
-        Check("Spawn blocked", zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned).IsNone());
+        void CheckSpawn(string name, bool expected)
+        {
+            // A successful spawn occupies the spawner, so each species needs its own.
+            testSpawner = Instantiate(source, player.transform.position + Vector3.left * 8, Quaternion.identity)
+                .GetComponent<CreatureSpawner>();
+            testSpawner.CancelInvoke();
+            testSpawner.m_creaturePrefab = scene.GetPrefab(name);
+            Check($"Prefab {name}", testSpawner.m_creaturePrefab);
+            if (!testSpawner.m_creaturePrefab) return;
+            testSpawner.m_spawnAtNight = testSpawner.m_spawnAtDay = testSpawner.m_spawnInPlayerBase = true;
+            testSpawner.m_requiredGlobalKey = testSpawner.m_blockingGlobalKey = "";
+            testSpawner.m_triggerNoise = 0;
+            testSpawner.m_triggerDistance = 60;
+            var zdo = testSpawner.GetComponent<ZNetView>().GetZDO();
+            tick.Invoke(testSpawner, null);
+            bool spawned = !zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned).IsNone();
+            Check($"{env.GetCurrentEnvironment().m_name} {name} spawned={spawned}", spawned == expected);
+            scene.Destroy(testSpawner.gameObject);
+        }
+        CheckSpawn("Hare", false);
         Check("Existing deer survived", old && !old.GetComponent<Character>().IsDead());
         yield return Shot("storm", player.transform.position + Vector3.up * 1.5f, 5, 12);
         Check("Equip wolf cape", player.EquipItem(cape, false));
@@ -310,18 +387,65 @@ public class SnowLab : BaseUnityPlugin
         Check("Ordinary storm", !effects.HaveStatusEffect(SEMan.s_statusEffectFreezing) && CanRun());
         Check("Whirls removed", !GameObject.Find("NA_SnowWhirl"));
         Check("Fire resumed", pit.IsBurning() && pit.m_enabledObject.activeSelf);
-        foreach (var name in new[] { "Deer", "Deer_White", "Boar", "Boar_piggy", "Leech", "Leech_cave", "Neck", "Greyling" })
-        {
-            testSpawner.m_creaturePrefab = scene.GetPrefab(name);
-            Check($"Prefab {name}", testSpawner.m_creaturePrefab);
-            if (!testSpawner.m_creaturePrefab) continue;
-            tick.Invoke(testSpawner, null);
-            Check($"No wild {name}", zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned).IsNone());
-        }
-        testSpawner.m_creaturePrefab = hare;
-        tick.Invoke(testSpawner, null);
-        Check("Spawn resumed", !zdo.GetConnectionZDOID(ZDOExtraData.ConnectionType.Spawned).IsNone());
+        foreach (var name in new[] { "Leech", "Leech_cave", "Neck", "Greyling" }) CheckSpawn(name, false);
+        foreach (var name in new[] { "Hare", "Deer", "Deer_White", "Boar", "Boar_piggy" }) CheckSpawn(name, true);
         yield return Shot("ordinary", player.transform.position + Vector3.up * 1.5f, 5, 12);
+
+        var torch = player.GetInventory().GetItem("Torch", -1, true);
+        var equipment = AccessTools.Method(typeof(Humanoid), "UpdateEquipment");
+        float Burn()
+        {
+            float before = torch.m_durability;
+            equipment.Invoke(player, new object[] { 1f });
+            return before - torch.m_durability;
+        }
+        float Freeze()
+        {
+            if (!(effects.GetStatusEffect(SEMan.s_statusEffectFreezing) is SE_Stats freezing)) return 0f;
+            player.SetHealth(player.GetMaxHealth());
+            freezing.UpdateStatusEffect(freezing.m_tickInterval);
+            return player.GetMaxHealth() - player.GetHealth();
+        }
+
+        player.UnequipItem(cape, false);
+        env.SetForceEnvironment("Twilight_Clear");
+        Check("Torch in right hand", player.EquipItem(torch, false) && player.RightItem == torch);
+        yield return new WaitForSeconds(1);
+        Check("Clear with torch", !effects.HaveStatusEffect(SEMan.s_statusEffectFreezing));
+        float normal = Burn();
+        env.SetForceEnvironment("Twilight_Snow");
+        yield return new WaitForSeconds(1);
+        Check("Snow with torch", !effects.HaveStatusEffect(SEMan.s_statusEffectFreezing));
+        Check("Normal burn", normal > 0 && Mathf.Abs(Burn() - normal) < .001f);
+        player.HideHandItems();
+        yield return new WaitForSeconds(1);
+        Check("Stowed torch", effects.HaveStatusEffect(SEMan.s_statusEffectFreezing) && Burn() == 0);
+        player.EquipItem(player.GetInventory().AddItem("Club", 1, 1, 0, 0, "", false), false);
+        foreach (var weather in new[] { "Twilight_SnowStorm", severe })
+        {
+            env.SetForceEnvironment(weather);
+            yield return new WaitForSeconds(1);
+            float full = Freeze();
+            Check("Torch in left hand", player.EquipItem(torch, false) && player.LeftItem == torch);
+            yield return new WaitForSeconds(1);
+            float half = Freeze();
+            Check($"{weather} damage {full} -> {half}", full > 0 && Mathf.Approximately(half, full / 2));
+            float fast = Burn();
+            Check($"{weather} burn {normal} -> {fast}", Mathf.Abs(fast - 2 * normal) < .001f);
+            player.EquipItem(cape, false);
+            yield return new WaitForSeconds(1);
+            Check($"{weather} cape and torch", !effects.HaveStatusEffect(SEMan.s_statusEffectFreezing));
+            if (weather == severe)
+            {
+                torch.m_durability = .001f;
+                Burn();
+                yield return new WaitForSeconds(1);
+                Check("Burnt-out torch", player.LeftItem != torch && effects.HaveStatusEffect(SEMan.s_statusEffectFreezing));
+            }
+            else player.UnequipItem(torch, false);
+            player.UnequipItem(cape, false);
+        }
+
         // Exercise the scheduled weather draw without advancing world time or waiting for days.
         env.SetForceEnvironment("");
         var update = AccessTools.Method(typeof(EnvMan), "UpdateEnvironment");
@@ -830,6 +954,7 @@ public class SnowLab : BaseUnityPlugin
                 return player.TryPlacePiece(upgrade);
             }
             Check("Cauldron requires stove", !Install("Pot"));
+            Check("Workbench fits once without a stove", Install("Workbench") && !Install("Workbench"));
             Check("Stove attaches only once", Install("Stove") && !Install("Stove"));
             Check("Shelf attaches independently", Install("Bunk"));
             if (!data.GetBool("NA_SledStove") || data.GetLong("NA_SledBunk") == 0)
@@ -837,7 +962,7 @@ public class SnowLab : BaseUnityPlugin
                 File.WriteAllText(Path.Combine(output, "failed"), "Check sled.txt");
                 yield break;
             }
-            var station = rig.GetComponent<CraftingStation>();
+            var station = rig.GetComponents<CraftingStation>().Single(s => s.m_craftingSkill == Skills.SkillType.Cooking);
             var recipes = new List<Recipe>();
             int Menu()
             {
@@ -855,7 +980,7 @@ public class SnowLab : BaseUnityPlugin
             int all = Menu();
             Check($"Mead ketill expands list to {all}", meadAdded && all > potCount);
             var planks = rig.transform.Find("visual/NA_SledWood").GetComponent<MeshRenderer>().sharedMaterial.mainTexture;
-            foreach (string module in new[] { "Stove", "Bunk", "Mead" })
+            foreach (string module in new[] { "Stove", "Bunk", "Mead", "Workbench" })
             {
                 var used = rig.transform.Find("visual/" + name + module).GetComponent<MeshRenderer>().sharedMaterials;
                 Check(module + " wood matches the sled", used.Length == 2 && planks.name == "Cart_d" && used.Any(m => m.mainTexture == planks));
@@ -870,6 +995,47 @@ public class SnowLab : BaseUnityPlugin
             var shelf = Action("NA_SledBunk");
             var barrel = Action("NA_SledMead");
             var inventory = player.GetInventory();
+            // Use the player's own targeting so the camera can look past the player at the rear rail.
+            var findHover = AccessTools.Method(typeof(Player), "FindHoverObject");
+            Interactable? AimAt(Vector3 from, Vector3 to)
+            {
+                camera.transform.position = rig.transform.TransformPoint(from);
+                camera.transform.LookAt(rig.transform.TransformPoint(to));
+                var hits = new object[2];
+                findHover.Invoke(player, hits);
+                return (hits[0] as GameObject)?.GetComponentInParent<Interactable>();
+            }
+            var rear = new Vector3(.65f, 2.2f, -5);
+            var tabletop = AimAt(rear, new Vector3(0, 1.1f, -3.2f));
+            Check("Rear aim reaches tabletop", tabletop == Action("NA_SledWorkbench"));
+            Check("Rear aim reaches firebox above workbench", AimAt(rear, new Vector3(-.51f, 1.77f, -2.8f)) == fuel);
+            foreach (int side in new[] { -1, 1 })
+                Check($"Cargo accessible on side {side}", AimAt(new Vector3(3 * side, 1.7f, -2),
+                    new Vector3(side, 1, -2)) is Container);
+            var bow = ObjectDB.instance.m_recipes.First(r => r.m_enabled && r.m_item && r.m_item.name == "Bow");
+            foreach (var cost in bow.m_resources) inventory.AddItem(cost.m_resItem.name, cost.m_amount, 1, 0, 0, "", false);
+            AccessTools.Method(typeof(Player), "AddKnownRecipe").Invoke(player, new object[] { bow });
+            tabletop?.Interact(player, false, false);
+            yield return new WaitForSeconds(.5f);
+            var bench = player.GetCurrentCraftingStation();
+            Check("Rear workbench opens outdoors", bench && bench != station && InventoryGui.IsVisible() &&
+                CraftingStation.HaveBuildStationInRange(bow.m_craftingStation.m_name, player.transform.position) == bench);
+            var benchRecipes = new List<Recipe>();
+            player.GetAvailableRecipes(ref benchRecipes);
+            Check("Workbench menu includes bow and excludes grill", benchRecipes.Contains(bow) &&
+                !benchRecipes.Any(r => r.name.StartsWith("NA_Roast")));
+            AccessTools.Field(typeof(InventoryGui), "m_craftRecipe").SetValue(InventoryGui.instance, bow);
+            AccessTools.Method(typeof(InventoryGui), "DoCrafting").Invoke(InventoryGui.instance, new object[] { player });
+            var crafted = inventory.GetItem("Bow", -1, true);
+            Check("Crafted a bow at the workbench", crafted != null);
+            if (crafted != null)
+            {
+                crafted.m_durability = 1;
+                AccessTools.Method(typeof(InventoryGui), "RepairOneItem").Invoke(InventoryGui.instance, null);
+                Check("Workbench repaired the bow", crafted.m_durability == crafted.GetMaxDurability());
+            }
+            InventoryGui.instance.Hide();
+            player.SetCraftingStation(null);
             int beforeWood = inventory.CountItems("$item_wood");
             inventory.AddItem("Wood", 21, 1, 0, 0, "", false);
             for (int i = 0; i < 21; i++) fuel.Interact(player, false, false);
@@ -880,6 +1046,8 @@ public class SnowLab : BaseUnityPlugin
             var flame = rig.transform.Find(flamePath);
             Check("Lit firebox has an animated flame", flame && flame.gameObject.activeInHierarchy &&
                 flame.GetComponent<MeshRenderer>().sharedMaterial.shader.isSupported && !flame.GetComponent<Collider>());
+            player.transform.position = rig.transform.TransformPoint(-1.6f, .1f, -3.8f);
+            yield return Shot("Workbench", rig.transform.TransformPoint(0, 1.42f, -2.95f), 2.7f, 28, -26);
             yield return Shot("Firebox", rig.transform.TransformPoint(-.51f, 1.96f, -2.68f), 1.15f, 3);
             yield return new WaitForSeconds(.3f);
             Save("Firebox-later");
@@ -956,6 +1124,7 @@ public class SnowLab : BaseUnityPlugin
             {
                 var restored = returned!.GetComponent<ZNetView>().GetZDO();
                 Check("Modules and fuel survived unloading", restored.GetBool("NA_SledPot") && restored.GetBool("NA_SledMead") &&
+                    restored.GetBool("NA_SledWorkbench") && returned.transform.Find("NA_SledWorkbench").gameObject.activeInHierarchy &&
                     restored.GetLong("NA_FireEnd") > ZNet.instance.GetTime().Ticks && returned.m_container.GetInventory().CountItems("$item_iron") == 900);
                 restored.Set("NA_FireEnd", ZNet.instance.GetTime().Ticks - 1);
                 yield return new WaitForSeconds(1);
@@ -1331,7 +1500,7 @@ public class SnowLab : BaseUnityPlugin
             crystals = kinds.Sum(Count);
             zones = generated.Count;
             // MineRock5 renames its object, so the prefab name is gone here.
-            var near = FindObjectsByType<MineRock5>(FindObjectsSortMode.None).Where(r => r.m_name == "Ice crystal").OrderBy(r => Utils.DistanceXZ(r.transform.position, site)).FirstOrDefault();
+            var near = FindObjectsByType<MineRock5>(FindObjectsSortMode.None).Where(r => r.m_name == "$na_crystal").OrderBy(r => Utils.DistanceXZ(r.transform.position, site)).FirstOrDefault();
             if (!near) continue;
             if (walk) yield break;
             var middle = near!.transform.position + Vector3.up * 4;
@@ -1434,6 +1603,161 @@ public class SnowLab : BaseUnityPlugin
     {
         // The cold and the wind also reach this method, but nobody stands behind them.
         if (Undead && __instance == Player.m_localPlayer && hit.GetAttacker()) PlayerHits.Add(hit.Clone());
+    }
+
+    static IEnumerator HordeCheck(bool walk)
+    {
+        var player = Player.m_localPlayer;
+        string report = Path.Combine(output, "horde.txt");
+        File.WriteAllText(report, "");
+        Raven.m_tutorialsEnabled = false;
+        bool passed = true;
+        void Check(string what, bool ok)
+        {
+            File.AppendAllText(report, what + (ok ? " OK" : " FAILED") + "\n");
+            passed &= ok;
+        }
+        Humanoid[] Members() => Character.GetAllCharacters().OfType<Humanoid>().Where(m => m && m.name.StartsWith("NA_Horde")).ToArray();
+        string[] Worn(Humanoid mob) => mob.GetInventory().GetAllItems().Where(i => i.m_equipped && !i.IsWeapon()).Select(i => i.m_dropPrefab.name).ToArray();
+        IEnumerator MoveTo(Vector3 point)
+        {
+            point.y = WorldGenerator.instance.GetHeight(point.x, point.z) + 3;
+            while (!player.TeleportTo(point, Quaternion.identity, true)) yield return null;
+            while (player.IsTeleporting() || !ZoneSystem.instance.IsActiveAreaLoaded()) yield return null;
+        }
+
+        if (!walk)
+        {
+            // The ground by the starting stones is level and has no deep snow to hide the legs.
+            Hud.instance.m_userHidden = true;
+            EnvMan.instance.SetForceEnvironment("Clear");
+            EnvMan.instance.m_debugTime = .5f;
+            yield return MoveTo(new Vector3(0, 0, -20));
+            foreach (string name in new[] { "NA_HordeSkeleton", "NA_HordeDraugr", "NA_HordeDraugrFem" })
+            {
+                var row = new System.Collections.Generic.List<GameObject>();
+                for (int i = 0; i < 16; i++)
+                {
+                    var point = new Vector3(i % 8 * 1.7f - 6, 0, -32 - i / 8 * 6);
+                    ZoneSystem.instance.GetGroundData(ref point, out _, out _, out _, out _);
+                    var mob = Instantiate(ZNetScene.instance.GetPrefab(name), point, Quaternion.Euler(0, 180, 0));
+                    mob.GetComponent<BaseAI>().enabled = false;
+                    row.Add(mob);
+                }
+                yield return new WaitForSeconds(3);
+                foreach (var mob in row) File.AppendAllText(report, $"  {name}: {string.Join(" ", Worn(mob.GetComponent<Humanoid>()))}\n");
+                for (int line = 0; line < 2; line++)
+                for (int half = 0; half < 2; half++)
+                {
+                    var middle = (row[line * 8 + half * 4 + 1].transform.position + row[line * 8 + half * 4 + 2].transform.position) / 2 + Vector3.up;
+                    yield return Shot($"{name}-{line}{half}", middle, 4.6f, 10, 180);
+                    if (half == 0) yield return Shot($"{name}-{line}{half}-back", middle, 4.6f, 12, 20);
+                }
+                if (name == "NA_HordeDraugr")
+                {
+                    foreach (var mob in row.Take(8))
+                    {
+                        var hit = new HitData { m_point = mob.transform.position + Vector3.up };
+                        hit.m_damage.m_damage = 1e5f;
+                        mob.GetComponent<Character>().Damage(hit);
+                    }
+                    yield return Shot("Draugr-dead", row[12].transform.position + new Vector3(0, .5f, 6), 7, 25, 0);
+                }
+                foreach (var mob in row) if (mob) ZNetScene.instance.Destroy(mob);
+            }
+            GameCamera.instance.enabled = true;
+            EnvMan.instance.SetForceEnvironment("Twilight_Clear");
+        }
+
+        var type = AccessTools.TypeByName("NorthAdventures.Content.Hordes");
+        int week = (int)AccessTools.Method(type, "CurrentWeek").Invoke(null, null);
+        var places = new System.Collections.Generic.List<Vector3>();
+        for (int x = -10; x < 10; x++)
+        for (int z = -10; z < 10; z++)
+            if (AccessTools.Method(type, "Place").Invoke(null, new object[] { x, z, week }) is Vector3 found) places.Add(found);
+        places = places.OrderBy(p => p.magnitude).ToList();
+        Check($"{places.Count} places, the nearest at {places[0].magnitude:0} m", places.Count > 100 && places[0].magnitude > 600);
+        var next = places.Count(p => AccessTools.Method(type, "Place").Invoke(null, new object[] {
+            Mathf.FloorToInt(p.x / 1000), Mathf.FloorToInt(p.z / 1000), week + 1 }) is Vector3 later && Vector3.Distance(p, later) < 50);
+        Check($"{next} places stay for the next week", next < places.Count / 10);
+
+        int bows = 0, total = 0;
+        // The velocity of the rigid body also contains pushes from the neighbours.
+        var stride = AccessTools.FieldRefAccess<Character, Vector3>("m_currentVel");
+        foreach (float distance in new[] { 700f, 2500, 4500, 7000, 9300 })
+        {
+            var place = places.OrderBy(p => Mathf.Abs(p.magnitude - distance)).First();
+            // The game hands a sector to the player from the next one on, 64 to 96 m from the place here.
+            yield return MoveTo(place + Vector3.back * (place.z < ZoneSystem.GetZonePos(ZoneSystem.GetZone(place)).z ? -1 : 1) *
+                (64 + Mathf.Abs(place.z - ZoneSystem.GetZonePos(ZoneSystem.GetZone(place)).z)));
+            float start = Time.time, nearest = 1000;
+            int last = -1;
+            while (Time.time < start + 40 && (last <= 0 || Members().Length != last))
+            {
+                last = Members().Length;
+                yield return new WaitForSeconds(2);
+            }
+            var mobs = Members();
+            foreach (var mob in mobs) nearest = Mathf.Min(nearest, Utils.DistanceXZ(mob.transform.position, player.transform.position));
+            string where = $"Horde at {place.magnitude:0} m";
+            Check($"{where}, {mobs.Length} members, nearest {nearest:0} m from the player", mobs.Length >= 30 && mobs.Length <= 50 && nearest > 40);
+            if (mobs.Length == 0)
+            {
+                File.AppendAllText(report, $"  sector loaded {ZoneSystem.instance.IsZoneLoaded(place)}, base {(bool)EffectArea.IsPointInsideArea(place, EffectArea.Type.PlayerBase, 40)}, " +
+                    $"player {Utils.DistanceXZ(player.transform.position, place):0} m away, weather {EnvMan.instance.GetCurrentEnvironment().m_name}\n");
+                continue;
+            }
+            int trees = FindObjectsByType<TreeBase>(FindObjectsSortMode.None).Count(t => Utils.DistanceXZ(t.transform.position, place) < 40);
+            Check($"{where}, {trees} trees within 40 m", trees >= 5);
+            var dress = mobs.Select(Worn).ToArray();
+            Check($"{where}, {dress.Select(d => d.FirstOrDefault(n => n.Contains("Helmet"))).Distinct().Count()} kinds of helmets, " +
+                $"{dress.Select(d => string.Join(" ", d)).Distinct().Count()} different outfits",
+                dress.All(d => d.Any(n => n.Contains("Helmet")) && d.Any(n => n.StartsWith("Armor"))));
+            File.AppendAllText(report, "  " + string.Join(", ", mobs.GroupBy(m => m.name).Select(g => $"{g.Key} {g.Count()}")) +
+                $", stars {string.Join("/", Enumerable.Range(1, 3).Select(l => mobs.Count(m => m.GetLevel() == l)))}\n");
+            bows += mobs.Count(m => m.GetInventory().GetAllItems().Any(i => i.m_dropPrefab.name.Contains("bow")));
+            total += mobs.Length;
+            if (walk) yield break;
+
+            var origins = mobs.Select(m => m.transform.position).ToArray();
+            yield return new WaitForSeconds(20);
+            int moved = mobs.Where((m, i) => m && Utils.DistanceXZ(m.transform.position, origins[i]) > 1).Count();
+            Check($"{where}, {moved} walked in 20 s", moved > mobs.Length / 2);
+            var center = mobs.Aggregate(Vector3.zero, (sum, m) => sum + m.transform.position) / mobs.Length;
+            yield return Shot($"Horde-{distance:0}", center + Vector3.up, 26, 22, 0);
+            GameCamera.instance.enabled = true;
+
+            player.SetGhostMode(false);
+            foreach (var mob in mobs) mob.GetBaseAI().SetHuntPlayer(true);
+            yield return new WaitForSeconds(3);
+            float fastest = 0, gap = mobs.Average(m => Utils.DistanceXZ(m.transform.position, player.transform.position));
+            int frames = Time.frameCount;
+            float began = Time.realtimeSinceStartup;
+            for (float end = Time.time + 12; Time.time < end;)
+            {
+                foreach (var mob in mobs)
+                    if (mob && mob.IsOnGround()) fastest = Mathf.Max(fastest, Vector3.ProjectOnPlane(stride(mob), Vector3.up).magnitude);
+                yield return null;
+            }
+            float fps = (Time.frameCount - frames) / (Time.realtimeSinceStartup - began);
+            float closer = gap - mobs.Where(m => m).Average(m => Utils.DistanceXZ(m.transform.position, player.transform.position));
+            Check($"{where}, came {closer:0.0} m closer in 12 s, top speed {fastest:0.00} m/s, {fps:0} fps", closer > 3 && fastest < 2.2f);
+            player.SetGhostMode(true);
+
+            // Members beyond the loaded sectors come back into view on their own, so clear the place twice.
+            for (int i = 0; i < 2; i++)
+            {
+                foreach (var mob in Members())
+                {
+                    mob.GetComponent<ZNetView>().ClaimOwnership();
+                    ZNetScene.instance.Destroy(mob.gameObject);
+                }
+                yield return new WaitForSeconds(5);
+            }
+            Check($"{where} does not come back at once, {Members().Length} left", Members().Length < 10);
+        }
+        Check($"{bows} archers among {total}", bows * 10 < total);
+        if (!passed) File.WriteAllText(Path.Combine(output, "failed"), "Check horde.txt");
     }
 
     static IEnumerator UndeadCheck(bool walk)
@@ -1589,6 +1913,52 @@ public class SnowLab : BaseUnityPlugin
         yield return Shot("Slope", slope, 32, 8);
         yield return Shot("Close", slope, 6, 8);
         yield return Shot("Far", peak - Vector3.up * 78, 550, 12);
+    }
+
+    static IEnumerator SkyShots(bool walk)
+    {
+        while (!Player.m_localPlayer.TeleportTo(Point(32, -32), Quaternion.identity, true)) yield return null;
+        while (Player.m_localPlayer.IsTeleporting()) yield return null;
+        if (walk) yield break;
+        Hud.instance.m_userHidden = true;
+        yield return new WaitForSecondsRealtime(9);
+        using var report = new StreamWriter(Path.Combine(output, "sky.txt")) { AutoFlush = true };
+        foreach (var mesh in FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var mat in mesh.sharedMaterials)
+            {
+                if (!mat || !(mat.name + mat.shader.name + mesh.name).ToLower().Contains("ygg")) continue;
+                string path = mesh.name;
+                for (var t = mesh.transform.parent; t; t = t.parent) path = t.name + "/" + path;
+                report.WriteLine($"{path} active={mesh.gameObject.activeInHierarchy} layer={mesh.gameObject.layer} {mesh.bounds} rot={mesh.transform.eulerAngles} scale={mesh.transform.lossyScale}");
+                report.WriteLine($"  {mat.name} | {mat.shader.name} queue={mat.renderQueue} keywords={string.Join(",", mat.shaderKeywords)}");
+                for (int i = 0; i < mat.shader.GetPropertyCount(); i++)
+                {
+                    string key = mat.shader.GetPropertyName(i);
+                    var type = mat.shader.GetPropertyType(i);
+                    object value = type == UnityEngine.Rendering.ShaderPropertyType.Texture ? (object)mat.GetTexture(key) :
+                        type == UnityEngine.Rendering.ShaderPropertyType.Color ? (object)mat.GetColor(key) :
+                        type == UnityEngine.Rendering.ShaderPropertyType.Vector ? (object)mat.GetVector(key) : mat.GetFloat(key);
+                    report.WriteLine($"    {key} = {value}" + (value is Texture map && map ? $" {map.width}x{map.height}" : ""));
+                    if (!(value is Texture2D flat) || !flat) continue;
+                    var rt = RenderTexture.GetTemporary(flat.width, flat.height);
+                    Graphics.Blit(flat, rt);
+                    var copy = new Texture2D(flat.width, flat.height, TextureFormat.RGBA32, false);
+                    copy.ReadPixels(new Rect(0, 0, flat.width, flat.height), 0, 0);
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(output, "map-" + flat.name + ".png"), copy.EncodeToPNG());
+                    RenderTexture.ReleaseTemporary(rt);
+                    Destroy(copy);
+                }
+            }
+        var eye = Point(32, -32) + Vector3.up * 3;
+        for (int yaw = 0; yaw < 360; yaw += 60) yield return Shot("Sky-" + yaw, eye, 0, -32, yaw);
+        EnvMan.instance.m_debugTime = 0;
+        yield return new WaitForSecondsRealtime(5);
+        yield return Shot("Sky-night", eye, 0, -32, 60);
+        EnvMan.instance.m_debugTime = .39f;
+        EnvMan.instance.SetForceEnvironment("Twilight_Snow");
+        yield return new WaitForSecondsRealtime(15);
+        yield return Shot("Sky-snowfall", eye, 0, -32, 60);
     }
 
     static IEnumerator BuriedShots()

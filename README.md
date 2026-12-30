@@ -1,6 +1,6 @@
 # NorthAdventures
 
-NorthAdventures turns the entire Valheim world into the Deep North. From the starting stones to the edge of the map, snowy clearings alternate with dense woods, huge boulders and broad mountain ridges. Rivers and their tributaries narrow between steep banks and spread into shallows and small backwaters. Frosted cattails grow in patches along the water's edge. There are no oceans. Days are dim, and snowfall is the usual weather. On the rarer clear days you can see far into the distance, and snowfall can give way to a snowstorm. There is no rain or thunder.
+NorthAdventures turns the entire Valheim world into the Deep North. From the starting stones to the edge of the map, snowy clearings alternate with dense woods, huge boulders and broad mountain ridges. Rivers and their tributaries narrow between steep banks and spread into shallows and small backwaters. Frosted cattails grow in patches along the water's edge. There are no oceans. Days are dim, and snowfall is the usual weather. On the rarer clear days you can see far into the distance, and snowfall can give way to a snowstorm. There is no rain or thunder. The giant branch across the sky is covered in frost too.
 
 **Create a new world for the current build.** Wider rivers and reshaped banks can leave trees, locations and buildings in older worlds underwater or suspended above the ground. Changes to mountain ridges can also bury them in worlds created before December 25, 2026. **Removing the mod can corrupt the world save.**
 
@@ -10,15 +10,30 @@ The player spawns at the starting stones and receives one frost resistance mead,
 
 The farther a chest is from the center of the map, the more valuable its contents. Instead of finished weapons and armor, chests and Santa's gifts contain extra materials, such as flint near the start and ingots in the later zones.
 
-Bosses drop only their usual Valheim loot.
+Eikthyr drops one Eikthyr hide in addition to his usual loot. Combine the hide with 2 hard antlers at a level 1 workbench to craft an Eikthyr cape. It resists frost and counts as warm clothing in severe snowstorms.
 
-Crops and trees from other biomes can be grown in the Deep North, and bees can be kept there. Soil still has to be cultivated before planting. Chests can contain seeds, ore, fish and materials from sea creatures. The update does not change the contents of chests that have already been generated.
+Crops and trees from other biomes can be grown in the Deep North, and bees can be kept there. Soil still has to be cultivated before planting. Look for honey in chests in the first two rings and on the ground inside bear logs. Chests can contain seeds, ore, fish and materials from sea creatures. The update does not change the contents of chests that have already been generated.
 
-## Severe storm
+## Torches and snowstorms
 
-Roughly one snowstorm in four is severe. Near the ground, the wind whips the snow into low whirls. In the open, only warm clothing and an active frost resistance mead together protect you from freezing. A wolf fur cape, for example, will do. Two warm items do not replace the mead. Sprinting is unavailable even with full protection.
+A torch in either hand keeps you from freezing in clear weather and ordinary snowfall, even without warm clothing. In any snowstorm, it halves freezing damage and burns twice as fast. A torch on your back provides no warmth.
+
+Roughly one snowstorm in four is severe. Near the ground, the wind whips the snow into low whirls. To prevent freezing in the open, wear warm clothing such as a wolf fur cape and either hold a torch or drink frost resistance mead. Two warm items alone won't keep you from freezing. Sprinting is unavailable even with full protection.
 
 Campfires without a roof go out. Their fuel is kept, and the fire lights again after the storm. You can wait out the storm in a shelter by a fire. No new groups of mobs appear on the surface, including during raids. Mobs that have already spawned remain.
+
+## Sneaking
+
+Snow makes it harder for mobs to notice players outdoors. The view range and angle of mobs that are not yet alerted depend on the weather.
+
+| Weather | View range | View angle |
+| --- | --- | --- |
+| Clear | 80% | 85% |
+| Snowfall | 65% | 70% |
+| Snowstorm | 45% | 60% |
+| Severe storm | 30% | 50% |
+
+The Sneak skill and darkness shorten the range further. Hearing is unchanged, so mobs still notice walking and running, while sneaking is silent. Alerted mobs, bosses and mobs in dungeons see as usual.
 
 ## Deep snow
 
@@ -30,10 +45,11 @@ Branches, stones and flint can be buried under a drift. Doors, chests and altars
 
 Build a sled with the hammer at a workbench on cleared ground. Aim at the front to pull or release it, the seat to ride, and the lower sides of the cargo bed to open the 30-slot inventory. Hold the alternate placement key and use the front to dismantle it.
 
-Choose a module in the hammer's Misc tab and aim at a parked sled. The sleeping shelf and the stove can be fitted independently. Both kettles require the stove and can be installed together.
+Choose a module in the hammer's Misc tab and aim at a parked sled. You can fit the workbench, sleeping shelf and stove in any order. Both kettles require the stove and can be installed together.
 
 | Module | Materials | Use |
 | --- | --- | --- |
+| Sled workbench | 10 wood, 2 bronze | Use the rear tabletop to craft and repair without a roof. It also lets you build nearby. |
 | Sled stove | 12 stone, 2 bronze | Load up to 20 wood through the lower opening. The fire heats the area even in a blizzard. |
 | Sled cauldron | 10 tin | Adds cauldron recipes to the stove menu. |
 | Sled mead ketill | 5 tin, 5 fine wood, 2 bronze | Adds mead bases to the same menu and a small fermenter beside the stove. Use the barrel to add a base and tap the finished batch. |
@@ -55,23 +71,35 @@ Eight zones, each 1,250 m wide, run from the center to the edge of the map. The 
 
 Mobs from any biome can be met in any zone. Local species are the most common. The greater the difference between zone numbers, the rarer the visitors. For example, near the start the chance of meeting a group from the eighth zone is 1%. The chance of meeting a group from the first zone at the edge of the map is the same.
 
+Regular groups and individual night encounters need a spawn center at least 40 m from any wild mob on the surface, regardless of species. Members of the same group can spawn close together. Undead hordes ignore this spacing rule.
+
 At night, Lord Reto, Geirrhafa, Brenna, the Eyeless One, bats, fenrings, wraiths and rancid remains have separate spawn rolls outside the regular group table. Each player gets a roll for each species on the first eligible night check and every 20 minutes of world time thereafter while outdoors at night. Each chance rises from 0.5% in zone 1 to 7.5% in zone 8 in steps of 1 percentage point. Several species can appear at once.
 
-Wild deer, boars, leeches, necks and greylings no longer spawn. Chests in the first zone can contain raw neck tails, deer and boar meat, deer hide, leather scraps and trophies from boars, deer and white deer. Look for bloodbags and leech trophies in the third zone.
+Wild deer and boars spawn only in the first two zones. Leeches, necks and greylings no longer spawn. Chests in the first zone can contain raw neck tails, deer and boar meat, deer hide, leather scraps and trophies from boars, deer and white deer. Look for bloodbags and leech trophies in the third zone.
 
 Two creatures that Valheim contains but does not use this way join the local mobs from the third zone outwards. The **Abbys** is a black skeleton wrapped in smoke, built from the game's unused Void. It comes alone and casts the frost magic of the Dvergr mage, throwing three ice bolts from a distance and setting off an ice nova up close. Weapons do half damage to it. It drops ectoplasm. The female draugr fights with an axe or a bow and drops her own trophy.
 
-Wild mobs never target each other, even during raids or in dungeons. They can still accidentally hurt each other in combat without starting a fight. Players, tamed animals and player summons keep their usual faction rules.
+### Undead hordes
+
+Crowds of 30 to 50 skeletons and draugr wander through the woods all over the map, starting 600 m from the center. They never run. Calm ones stroll at about 1 m/s, and alerted ones follow you at a brisk walk, so you can always get away from them. Almost all of them fight hand to hand, and about one in 25 is an archer. Everyone wears a helmet and random pieces of player armor. The armor is only for show. It does not reduce damage and does not drop.
+
+Near the start, nine in ten are skeletons. The share of draugr grows to 60% in the sixth zone and beyond, and stars follow the zone as for other mobs. There is at most one horde per square kilometer. Every seven game days new hordes appear in new places. They also appear in areas you have already explored, but not next to a player's base and not during a severe storm.
+
+### Other mobs
+
+Dvergr attack other wild combatants, including bosses. They leave deer, seals, hares and other Dvergr alone. Other wild mobs never target each other, even during raids or in dungeons. They can still accidentally hurt each other in combat without starting a fight. Players, tamed animals and player summons keep their usual faction rules.
 
 Mobs from all other biomes, including the mountains, have patches of rime, with snow on their backs and shoulders. Their armor, weapons and dead bodies are frosted too, while glowing eyes and embers show through. The Charred, Fallen Valkyries and Lava Blobs glow ice blue. The green glow of summoned Charred and the blue glow of the Dyrnwyn guardian stay the same. Deep North creatures keep their original coloring. All Dvergr, including mages and the Ashlands and northern varieties, wear Santa hats in place of their pointed hoods.
 
 In the North you can still find villages, fortresses, ruins and dungeon entrances, and meet Dvergr and traders. Dungeons are placed randomly within their own range of distances from the center. Black Forest dungeons are the closest, followed by those of the Mountain, Mistlands, Ashlands and Deep North. The Swamp ring retains its ruins and huts, but Sunken Crypts no longer generate.
 
-Each zone contains one altar. The first boss's altar is in the central zone, and the eighth boss's is in the farthest. The starting stones always have a Vegvisir that turns the player's view toward the first boss's altar. It is the only Vegvisir in the world.
+Each zone contains one boss site. Eikthyr's altar is in the central zone, and the Frozen King's arena is in the farthest. The starting stones always have a Vegvisir that turns the player's view toward the first boss's altar. It is the only Vegvisir in the world.
 
 ## Finding the bosses
 
-The map and the minimap are turned off for every player. The boss lantern replaces them. It looks like a Dvergr lantern of half the size, and its beam always points to the altar of the next boss, whichever way the player is facing. In a new world that is Eikthyr. Once a boss is defeated, the beam turns to the next altar. If a boss was skipped, the lantern points back to it. After the eighth boss the beam goes out, and the lantern only gives light.
+The map and the minimap are turned off for every player. The boss lantern replaces them. It looks like a Dvergr lantern of half the size, and its beam always points toward the next boss, whichever way the player is facing. In a new world that is Eikthyr. Once a boss is defeated, the beam turns toward the next destination. If a boss was skipped, the lantern points back to it. After the eighth boss the beam goes out, and the lantern only gives light.
+
+After Fader, the lantern leads you to Morkhalla. Lord Reto and his guards await in the final chamber. Defeat Reto and take Dyrnwyn. The lantern now points to the Frozen King’s arena. Approach the ice sealing the portal and press **E** to plunge the sword into it. The blade breaks and the passage stays open for everyone. Walk through to fight the king. No offerings are needed, and Morkhalla no longer triggers Jotun invasions.
 
 The player holds the lantern up while standing, walking and running, also with a shield or a one-handed weapon in the other hand. The beam casts shadows. In bright daylight it is hard to see on snow. It also works while the lantern hangs on the player's back. It does not show the distance. The lantern does not wear out. A lost one can be crafted by hand from 5 wood and 2 flint.
 

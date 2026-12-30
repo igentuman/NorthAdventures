@@ -7,7 +7,7 @@ namespace NorthAdventures.Patches
     [HarmonyPatch(typeof(Player))]
     internal static class SledBuilding
     {
-        // PieceRayTest rejects every rigidbody. These four previews only snap to a sled.
+        // PieceRayTest rejects every rigidbody. Module previews only snap to a sled.
         private static SledModules? Target(Player player, int mask)
         {
             var camera = GameCamera.instance.transform;

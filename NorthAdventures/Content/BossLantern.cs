@@ -18,8 +18,8 @@ namespace NorthAdventures.Content
             PrefabManager.OnVanillaPrefabsAvailable -= Register;
             var item = new CustomItem(Name, "Lantern", new ItemConfig
             {
-                Name = "Boss lantern",
-                Description = "Its light always points to the altar of the next boss.",
+                Name = "$na_lantern",
+                Description = "$na_lantern_desc",
                 // The world has no map, so a lost lantern must be replaceable without a workbench.
                 Requirements = new[] { new RequirementConfig("Wood", 5), new RequirementConfig("Flint", 2) }
             });
@@ -87,11 +87,13 @@ namespace NorthAdventures.Content
             if (!Game.instance || !ZoneSystem.instance) return null;
             if (Time.time < nextCheck) return altar;
             nextCheck = Time.time + 2;
-            int next = Bosses.Next(ZoneSystem.instance.GetGlobalKey);
+            int next = Bosses.Destination(ZoneSystem.instance.GetGlobalKey);
             if (next != boss) altar = null;
             boss = next;
-            // Only the server knows the altar positions. The reply carries the boss number as the pin type.
-            if (boss > 0 && altar == null)
+            // The server echoes the destination ID as the pin type.
+            if (boss == Bosses.Morkhalla && altar == null && Player.m_localPlayer)
+                Game.instance.DiscoverClosestLocation("MorkBorg", Player.m_localPlayer.transform.position, Name, boss, false);
+            else if (boss > 0 && boss != Bosses.Morkhalla && altar == null)
                 Game.instance.DiscoverClosestLocation(Locations.Required[boss], Vector3.zero, Name, boss, false);
             return altar;
         }

@@ -10,7 +10,7 @@ namespace NorthAdventures.Patches
     [HarmonyPatch(typeof(EnvMan))]
     internal static class Weather
     {
-        private const string Storm = "Twilight_SnowStorm";
+        internal const string Storm = "Twilight_SnowStorm";
         internal const string Severe = "NA_SevereSnowStorm";
 
         private static bool Outdoors => WorldGenerator.instance?.m_world.m_menu == false &&
@@ -19,8 +19,11 @@ namespace NorthAdventures.Patches
         private static bool Allowed(string name) =>
             name == "Twilight_Clear" || name == "Twilight_Snow" || name == Storm || name == Severe;
 
-        internal static bool SevereOutside => Outdoors && EnvMan.instance &&
-            EnvMan.instance.GetCurrentEnvironment()?.m_name == Severe;
+        internal static string? OutdoorName => Outdoors && EnvMan.instance
+            ? EnvMan.instance.GetCurrentEnvironment()?.m_name : null;
+
+        internal static bool SevereOutside => OutdoorName == Severe;
+        internal static bool IsStorm(string? name) => name == Storm || name == Severe;
 
         [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "SetupLocations")]
         private static void Register()
@@ -53,7 +56,7 @@ namespace NorthAdventures.Patches
         {
             var env = source.Clone();
             bool clear = env.m_name == "Twilight_Clear";
-            bool storm = env.m_name == Storm || env.m_name == Severe;
+            bool storm = IsStorm(env.m_name);
             env.m_ambColorDay = storm ? new Color(.33f, .35f, .35f) : new Color(.54f, .54f, .55f);
             env.m_sunColorDay = new Color(1f, .93f, .81f);
             env.m_lightIntensityDay = clear ? 0.85f : storm ? .45f : .75f;
@@ -115,28 +118,32 @@ namespace NorthAdventures.Patches
         // The sum stays at 7, so changing the share of clear weather does not affect the storms.
         private static float Weight(string name) => name switch
         {
-            "Twilight_Clear" => 1.5f,
+            "Twilight_Clear" => .75f,
             Storm => .75f,
             Severe => .25f,
-            _ => 4.5f
+            _ => 5.25f
         };
 
         private static readonly Func<EnvMan, List<EnvEntry>, EnvSetup> Pick =
             AccessTools.MethodDelegate<Func<EnvMan, List<EnvEntry>, EnvSetup>>(
                 AccessTools.Method(typeof(EnvMan), "SelectWeightedEnvironment"));
         private static long lastPeriod = -1;
-        private static bool severePeriod;
+        private static string? periodWeather;
 
-        internal static bool SevereAt(Component source)
+        internal static bool SevereAt(Component source) => At(source) == Severe;
+
+        // Null in interiors, in the menu and before the weather is known.
+        internal static string? At(Component source)
         {
             var manager = EnvMan.instance;
             if (!manager || WorldGenerator.instance?.m_world.m_menu != false ||
-                Character.InInterior(source.transform)) return false;
-            if (Player.m_localPlayer && !Player.m_localPlayer.InInterior()) return SevereOutside;
+                Character.InInterior(source.transform)) return null;
+            if (Player.m_localPlayer && !Player.m_localPlayer.InInterior())
+                return manager.GetCurrentEnvironment()?.m_name;
 
             // A zone owner in a dungeon or without a camera has no local outdoor weather.
             // Reproduce EnvMan.UpdateEnvironment's seeded draw without advancing Unity's RNG.
-            if (!ZNet.instance || manager.m_environmentDuration <= 0) return false;
+            if (!ZNet.instance || manager.m_environmentDuration <= 0) return null;
             long period = (long)ZNet.instance.GetTimeSeconds() / manager.m_environmentDuration;
             if (period != lastPeriod)
             {
@@ -145,12 +152,12 @@ namespace NorthAdventures.Patches
                 {
                     Random.InitState((int)period);
                     var choices = Choices(manager);
-                    severePeriod = choices.Count > 0 && Pick(manager, choices)?.m_name == Severe;
+                    periodWeather = choices.Count > 0 ? Pick(manager, choices)?.m_name : null;
                     lastPeriod = period;
                 }
                 finally { Random.state = state; }
             }
-            return severePeriod;
+            return periodWeather;
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(Fireplace), nameof(Fireplace.IsBurning))]

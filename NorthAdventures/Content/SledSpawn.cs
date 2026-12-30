@@ -7,22 +7,31 @@ namespace NorthAdventures.Content
     {
         private SledModules Sled => GetComponentInParent<SledModules>();
         public float GetHoverOffset() => 0;
-        public string GetHoverName() => name == SledModules.Bunk ? "Sleeping shelf" : name == SledModules.Mead ? "Fermenter" : "Sled stove";
+        public string GetHoverName() => name switch
+        {
+            SledModules.Workbench => Sled.benchStation.GetHoverName(),
+            SledModules.Bunk => "$na_shelf",
+            SledModules.Mead => "$na_fermenter",
+            _ => "$na_stove"
+        };
 
         public string GetHoverText()
         {
+            if (name == SledModules.Workbench) return Sled.benchStation.GetHoverText();
             if (name != SledModules.Bunk) return Localization.instance.Localize(Sled.Kitchen.Hint(name));
             string action = SledSpawn.Current(Sled) ? "$piece_bed_sleep" : "$piece_bed_setspawn";
-            return Localization.instance.Localize($"Sleeping shelf\n[<color=yellow>$KEY_Use</color>] {action}");
+            return Localization.instance.Localize($"$na_shelf\n[<color=yellow>$KEY_Use</color>] {action}");
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) =>
-            name != SledModules.Bunk && user is Player player && Sled.Kitchen.Use(player, name, false, item);
+            name != SledModules.Bunk && name != SledModules.Workbench && user is Player player && Sled.Kitchen.Use(player, name, false, item);
 
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (!(user is Player player)) return false;
             var sled = Sled;
+            if (name == SledModules.Workbench)
+                return !hold && PrivateArea.CheckAccess(sled.transform.position) && sled.benchStation.Interact(player, false, alt);
             if (name != SledModules.Bunk) return sled.Kitchen.Use(player, name, hold);
             if (hold || player.IsAttached() || !PrivateArea.CheckAccess(transform.position)) return false;
             string message;

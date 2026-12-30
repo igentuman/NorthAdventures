@@ -18,10 +18,10 @@ namespace NorthAdventures.Patches
         {
             if (!__instance.TryGetComponent<SledBody>(out _)) return;
             string alt = ZInput.IsNonClassicFunctionality() && ZInput.IsGamepadActive() ? "$KEY_AltKeys" : "$KEY_AltPlace";
-            string pull = Player.m_localPlayer && __instance.IsAttached(Player.m_localPlayer) ? "Let go" : "Pull";
+            string pull = Player.m_localPlayer && __instance.IsAttached(Player.m_localPlayer) ? "$na_release" : "$na_pull";
             __result = Localization.instance.Localize(__instance.m_name +
                 $"\n[<color=yellow><b>$KEY_Use</b></color>] {pull}" +
-                $"\n[<color=yellow><b>{alt} + $KEY_Use</b></color>] Dismantle");
+                $"\n[<color=yellow><b>{alt} + $KEY_Use</b></color>] $na_dismantle");
         }
 
         [HarmonyPrefix, HarmonyPatch(nameof(Vagon.Interact))]

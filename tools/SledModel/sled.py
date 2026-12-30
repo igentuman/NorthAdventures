@@ -333,7 +333,36 @@ def build_sled():
     modules = [shelf(), *stove()]
     for module in modules:
         bmesh.ops.translate(module.bm, verts=module.bm.verts[:], vec=(0, -.24, 0))
-    return b, trim, *modules
+    return b, trim, *modules, workbench()
+
+
+def workbench():
+    b = Builder("NA_SledWorkbench")
+    # Mount to the tail rail itself, below the stove and bunk, even when neither is installed.
+    rear = -1.452
+    for i in range(3):
+        b.box((0, rear - .045 - .085 * i, .53), (.94, .081, .043), "wood")
+    for x in (-.407, .407):
+        b.box((x, rear - .115, .485), (.044, .27, .055), "dark")
+        b.box((x, rear - .087, .409), (.037, .235, .035), "dark", (-.63, 0, 0))
+        b.box((x, rear - .012, .415), (.064, .037, .19), "iron")
+        for y in (.042, .212):
+            b.box((x, rear - y, .554), (.019, .019, .008), "iron")
+        b.box((x, rear - .245, .529), (.043, .031, .052), "bronze")
+
+    # Vise on the right, with a bronze screw and sliding handle.
+    x = .396
+    b.box((x, rear - .238, .568), (.091, .027, .057), "dark")
+    b.box((x, rear - .279, .551), (.093, .025, .089), "dark")
+    b.box((x, rear - .301, .535), (.029, .033, .031), "bronze")
+    b.box((x, rear - .313, .535), (.013, .014, .134), "bronze", (0, -.47, 0))
+    # Leave the centre clear between the mallet and the offcuts.
+    b.box((-.298, rear - .134, .576), (.19, .018, .019), "wood", (0, 0, -.6))
+    b.box((-.354, rear - .097, .58), (.058, .109, .055), "dark", (0, 0, -.6))
+    b.box((-.354, rear - .097, .58), (.061, .030, .057), "iron", (0, 0, -.6))
+    for i in range(2):
+        b.box((.34, rear - .061 - .035 * i, .562), (.156, .026, .021), "dark", (0, 0, -.08 + i * .15))
+    return b
 
 
 def shelf():
@@ -517,10 +546,11 @@ def preview(target, materials, wood, albedo, gloss):
     scene.cycles.samples = 24
     scene.render.resolution_x, scene.render.resolution_y = 1000, 700
     scene.view_settings.view_transform = "Standard"
-    views = {"front": (5.7, 6.8, 4.3), "side": (8.0, 0, 1.8), "back": (-4.6, -7.0, 4.6)}
+    views = {"front": (5.7, 6.8, 4.3), "side": (8.0, 0, 1.8), "back": (-5.1, -8.9, 5.4)}
     for name, eye in views.items():
         camera.location = eye
-        camera.rotation_euler = (Vector((0, 0, 1.24)) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+        focus = Vector((0, -.62, 1.14)) if name == "back" else Vector((0, 0, 1.24))
+        camera.rotation_euler = (focus - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = str(target.with_name(f"{target.stem}-{name}.png"))
         bpy.ops.render.render(write_still=True)
 

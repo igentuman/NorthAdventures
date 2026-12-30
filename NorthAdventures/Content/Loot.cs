@@ -8,7 +8,7 @@ namespace NorthAdventures.Content
     {
         internal const string Frost = "MeadFrostResist";
         private static readonly string[][] Forage = {
-            new[] { "Raspberry", "Mushroom" }, new[] { "Blueberries", "MushroomYellow" },
+            new[] { "Raspberry", "Mushroom", "Honey" }, new[] { "Blueberries", "MushroomYellow", "Honey" },
             new[] { "Mushroom", "Blueberries" }, new[] { "MushroomYellow", "Raspberry" },
             new[] { "Cloudberry", "Mushroom" }, new[] { "MushroomJotunPuffs", "MushroomMagecap" },
             new[] { "Vineberry", "MushroomSmokePuff" }, new[] { "Lingonberry", "MushroomMagecap" }
@@ -19,10 +19,10 @@ namespace NorthAdventures.Content
         };
         // A wider crafting pool must not dilute the odds of finding an offering.
         private static readonly string[] Offerings = { "TrophyDeer", "AncientSeed", "WitheredBone", "DragonEgg",
-            "GoblinTotem", "DvergrKeyFragment", "BellFragment", "HatefulBlood" };
+            "GoblinTotem", "DvergrKeyFragment", "BellFragment" };
         private static readonly string[][] Materials = {
             new[] { "LeatherScraps", "RawMeat", "TrophyBoar", "DeerHide", "DeerMeat", "TrophyDeerWhite",
-                "NeckTail", "Feathers", "Honey", "QueenBee", "Resin", "Dandelion",
+                "NeckTail", "Feathers", "QueenBee", "Resin", "Dandelion",
                 "BeechSeeds", "BirchSeeds", "Acorn", "FreshSeaweed", "Fish1", "Fish2" },
             new[] { "FineWood", "RoundLog", "CarrotSeeds", "Thistle", "SurtlingCore", "Chitin", "PineCone",
                 "FirCone", "CopperOre", "TinOre", "BoneFragments", "GreydwarfEye", "Fish3", "Fish5" },
@@ -132,7 +132,7 @@ namespace NorthAdventures.Content
                     case 1: Add(Potion(zone), Random.Range(1, 3)); break;
                     case 2: AddMetal(); break;
                     case 3:
-                        bool offering = Random.Range(0, Rules.OfferingOdds(zone)) == 0;
+                        bool offering = index < Offerings.Length && Random.Range(0, Rules.OfferingOdds(zone)) == 0;
                         Add(offering ? Offerings[index] : Pick(Materials[index]), Random.Range(2, 6));
                         break;
                 }

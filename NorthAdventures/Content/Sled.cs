@@ -46,7 +46,7 @@ namespace NorthAdventures.Content
             }
 
             var vagon = prefab.GetComponent<Vagon>();
-            vagon.m_name = "Sled";
+            vagon.m_name = "$na_sled";
             vagon.m_detachDistance = 2;
             vagon.m_baseMass = 15;
             // Thirty stacks of iron bring the mass to 145, which a player can still pull uphill.
@@ -108,8 +108,8 @@ namespace NorthAdventures.Content
             SledModules.Configure(prefab, visual.transform);
             PieceManager.Instance.AddPiece(new CustomPiece(prefab, false, new PieceConfig
             {
-                Name = "Sled",
-                Description = "Carries baggage. Pull it uphill and ride it down.",
+                Name = "$na_sled",
+                Description = "$na_sled_desc",
                 PieceTable = PieceTables.Hammer,
                 Category = PieceCategories.Misc,
                 CraftingStation = CraftingStations.Workbench,
@@ -209,8 +209,8 @@ namespace NorthAdventures.Content
 
     internal sealed class SledSeat : MonoBehaviour, Hoverable, Interactable
     {
-        public string GetHoverName() => "Sled";
-        public string GetHoverText() => Localization.instance.Localize("Sled\n[<color=yellow><b>$KEY_Use</b></color>] Sit");
+        public string GetHoverName() => "$na_sled";
+        public string GetHoverText() => Localization.instance.Localize("$na_sled\n[<color=yellow><b>$KEY_Use</b></color>] $na_sit");
         public float GetHoverOffset() => 0;
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
 

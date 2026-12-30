@@ -237,7 +237,7 @@ public static class NorthAssets
                 var prefab = bundle.LoadAsset<GameObject>(name);
                 if (!prefab) throw new InvalidOperationException("Missing prefab " + name);
                 var filters = prefab.GetComponentsInChildren<MeshFilter>(true);
-                if (filters.Length != (name == Sled ? 7 : 1))
+                if (filters.Length != (name == Sled ? 8 : 1))
                     throw new InvalidOperationException("Unexpected mesh count in " + name);
                 foreach (var filter in filters)
                 {

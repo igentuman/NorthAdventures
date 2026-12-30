@@ -94,7 +94,7 @@ namespace NorthAdventures.Content
                     var recipe = ScriptableObject.CreateInstance<Recipe>();
                     recipe.name = "NA_Roast_" + conversion.m_from.name;
                     recipe.m_item = conversion.m_to;
-                    recipe.m_craftingStation = sled.station;
+                    recipe.m_craftingStation = sled.stoveStation;
                     recipe.m_resources = new[] { new Piece.Requirement { m_resItem = conversion.m_from, m_amount = 1 } };
                     menu.Add(recipe);
                     roasts.Add(recipe, conversion.m_from);
@@ -106,7 +106,7 @@ namespace NorthAdventures.Content
                     if (!(sled.pot.activeSelf && station == "piece_cauldron" ||
                           sled.mead.activeSelf && station == "piece_MeadCauldron")) continue;
                     var recipe = Object.Instantiate(source);
-                    recipe.m_craftingStation = sled.station;
+                    recipe.m_craftingStation = sled.stoveStation;
                     recipe.m_minStationLevel = 1;
                     menu.Add(recipe);
                 }
@@ -124,7 +124,7 @@ namespace NorthAdventures.Content
 
         internal bool Craft(Player player, Recipe recipe)
         {
-            if (!Lit || !menu.Contains(recipe) || !sled.station.InUseDistance(player) ||
+            if (!Lit || !menu.Contains(recipe) || !sled.stoveStation.InUseDistance(player) ||
                 !PrivateArea.CheckAccess(sled.transform.position)) return false;
             if (!roasts.TryGetValue(recipe, out var raw)) return true;
             Put(player, SledModules.Stove, raw, false);
@@ -160,11 +160,11 @@ namespace NorthAdventures.Content
             if (area == SledModules.Mead)
             {
                 var batch = Batch(Data.GetString(Brew));
-                if (batch == null) return "Fermenter\n[<color=yellow>$KEY_Use</color>] $piece_fermenter_add";
+                if (batch == null) return "$na_fermenter\n[<color=yellow>$KEY_Use</color>] $piece_fermenter_add";
                 return batch.m_from.m_itemData.m_shared.m_name + (Now < Data.GetLong(Ready) ?
                     " ($piece_fermenter_fermenting)" : "\n[<color=yellow>$KEY_Use</color>] $piece_fermenter_tap");
             }
-            return "Sled stove\n[<color=yellow>$KEY_Use</color>] " + (Done() ? "Take food" : "Cook") +
+            return "$na_stove\n[<color=yellow>$KEY_Use</color>] " + (Done() ? "$na_take_food" : "$na_cook") +
                 "\n[<color=yellow>$KEY_HotbarUse</color>] $piece_cstand_cook";
         }
 
@@ -197,7 +197,7 @@ namespace NorthAdventures.Content
                 player.Message(MessageHud.MessageType.Center, "$msg_needfire");
                 return false;
             }
-            if (item == null) return sled.station.Interact(player, false, false);
+            if (item == null) return sled.stoveStation.Interact(player, false, false);
             var raw = Grill.FirstOrDefault(c => c.m_from.name == item.m_dropPrefab.name);
             return raw != null && Put(player, area, raw.m_from, false);
         }

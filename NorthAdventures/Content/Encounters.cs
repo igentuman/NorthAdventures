@@ -9,6 +9,7 @@ namespace NorthAdventures.Content
 {
     internal static class Encounters
     {
+        private const float EncounterSpacing = 40f;
         private static readonly int Last = "na.lastEncounter".GetStableHashCode();
         private static readonly int LastNight = "na.lastNightEncounter".GetStableHashCode();
         private static readonly HashSet<string> NightSpecies = new HashSet<string>
@@ -17,8 +18,8 @@ namespace NorthAdventures.Content
             "Bat", "Fenring", "Wraith", "Skeleton_Poison"
         };
 
-        private delegate bool Check(SpawnSystem system, Spawn rule, ref Vector3 point);
-        private static readonly Check Valid = AccessTools.MethodDelegate<Check>(
+        internal delegate bool Check(SpawnSystem system, Spawn rule, ref Vector3 point);
+        internal static readonly Check Valid = AccessTools.MethodDelegate<Check>(
             AccessTools.Method(typeof(SpawnSystem), "IsSpawnPointGood"));
         private static readonly Func<GameObject, Vector3, float, bool> Nearby =
             AccessTools.MethodDelegate<Func<GameObject, Vector3, float, bool>>(
@@ -44,19 +45,22 @@ namespace NorthAdventures.Content
             }
         }
 
-        internal static bool Excluded(GameObject prefab)
-        {
-            if (!prefab) return false;
-            switch (prefab.name)
-            {
-                case "Deer": case "Deer_White": case "Boar": case "Boar_piggy":
-                case "Leech": case "Leech_cave": case "Neck": case "Greyling": return true;
-                default: return false;
-            }
-        }
+        internal static bool Excluded(GameObject prefab, Vector3 position) =>
+            prefab && Rules.Excluded(prefab.name, Rules.Zone(Utils.LengthXZ(position)));
 
         internal static bool Ambient(Spawn rule) => !rule.m_prefab || !rule.m_prefab.GetComponent<Character>()
             || !string.IsNullOrEmpty(rule.m_requiredPersistentEvent);
+
+        private static bool HasRoom(Vector3 center)
+        {
+            foreach (var mob in Character.GetAllCharacters())
+            {
+                if (!mob || Utils.DistanceXZ(mob.transform.position, center) >= EncounterSpacing) continue;
+                if (!mob.IsDead() && !Character.InInterior(mob.transform) && Patches.Targeting.Wild(mob))
+                    return false;
+            }
+            return true;
+        }
 
         internal static void TryNight(SpawnSystem system, Player player)
         {
@@ -88,7 +92,7 @@ namespace NorthAdventures.Content
                 {
                     var point = position + Quaternion.Euler(0, Random.Range(0f, 360f), 0)
                         * Vector3.forward * Random.Range(40f, 80f);
-                    if (!Valid(system, rule, ref point)) continue;
+                    if (!HasRoom(point) || !Valid(system, rule, ref point)) continue;
                     point.y += name == "Bat" || name == "Wraith" ? 5f : rule.m_groundOffset;
                     var mob = UnityEngine.Object.Instantiate(prefab, point, Quaternion.identity);
                     if (mob.TryGetComponent<MonsterAI>(out var monster)) monster.SetDespawnInDay(true);
@@ -112,6 +116,8 @@ namespace NorthAdventures.Content
                 float distance = Random.Range(40f, 80f);
                 var center = player.transform.position + Quaternion.Euler(0, Random.Range(0f, 360f), 0)
                     * Vector3.forward * distance;
+                // Check once so the first member doesn't block the rest of its own group.
+                if (!HasRoom(center)) continue;
                 int zone = Rules.Zone(Utils.LengthXZ(center));
                 int origin = Rules.Origin(zone, Random.Range(0, 100));
                 var selected = Choose(system, center, zone, origin, distance);
@@ -129,7 +135,7 @@ namespace NorthAdventures.Content
                 {
                     Vector2 offset = i == 0 ? Vector2.zero : Random.insideUnitCircle * selected.m_groupRadius;
                     var point = center + new Vector3(offset.x, 0, offset.y);
-                    if (!Valid(system, selected, ref point)) continue;
+                    if (Excluded(selected.m_prefab, point) || !Valid(system, selected, ref point)) continue;
                     point.y += selected.m_groundOffset + Random.Range(0, selected.m_groundOffsetRandom);
                     var mob = UnityEngine.Object.Instantiate(selected.m_prefab, point, Quaternion.identity);
                     var zdo = mob.GetComponent<ZNetView>().GetZDO();
@@ -157,7 +163,13 @@ namespace NorthAdventures.Content
             foreach (var list in system.m_spawnLists)
             foreach (var rule in list.m_spawners)
             {
-                if (!rule.m_enabled || !rule.m_prefab || Excluded(rule.m_prefab) || NightSpecies.Contains(rule.m_prefab.name)) continue;
+                if (!rule.m_enabled || !rule.m_prefab || Rules.Excluded(rule.m_prefab.name, zone) || NightSpecies.Contains(rule.m_prefab.name)) continue;
+                // Deer and boars are local to both inner rings, even for combined biome masks.
+                if (Rules.IsDeerOrBoar(rule.m_prefab.name))
+                {
+                    if (origin == zone) yield return rule;
+                    continue;
+                }
                 // Later global keys also unlock night raids by foreign species in the
                 // meadows. Those rules must not make greydwarfs local to the start.
                 if (rule.m_prefab.name.StartsWith("Greydwarf") && rule.m_biome == Heightmap.Biome.Meadows) continue;

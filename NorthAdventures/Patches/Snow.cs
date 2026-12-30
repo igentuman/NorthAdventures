@@ -60,6 +60,42 @@ namespace NorthAdventures.Patches
             });
         }
 
+        // The branch belongs to the scene, so none of the prefab patches reach it. Its own shader
+        // fades it into the sky at a distance of several kilometres and has to stay.
+        [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "Start")]
+        private static void SkyBranch()
+        {
+            if (!leaves || WorldGenerator.instance?.m_world.m_menu != false) return;
+            var branch = GameObject.Find("YggdrasilBranch/branch");
+            if (!branch || !branch.TryGetComponent<MeshRenderer>(out var mesh))
+            {
+                Plugin.Log.LogWarning("Cannot find the branch in the sky. It keeps its summer colors.");
+                return;
+            }
+            var materials = mesh.sharedMaterials;
+            for (int i = 0; i < materials.Length; i++)
+            {
+                var source = materials[i];
+                if (!source || source.shader.name != "Custom/Yggdrasil" || !source.mainTexture) continue;
+                var copy = new Material(source);
+                if (source.name == "yggdrasil_branch_leafs")
+                {
+                    copy.mainTexture = Frost(source.mainTexture);
+                    copy.color = new Color(1.3f, 1.55f, 1.8f);
+                }
+                else
+                {
+                    // Brown bark has almost no blue. The tint evens the channels out into rime.
+                    // On bark this bright the green glowing veins no longer show.
+                    copy.color = new Color(2.2f, 3.5f, 6f);
+                    if (source.GetTexture("_MossTex") is Texture moss) copy.SetTexture("_MossTex", Frost(moss));
+                }
+                Variants[source] = copy;
+                materials[i] = copy;
+            }
+            mesh.sharedMaterials = materials;
+        }
+
         [HarmonyPostfix, HarmonyPatch(typeof(ZNetScene), "OnDestroy")]
         private static void Clear()
         {

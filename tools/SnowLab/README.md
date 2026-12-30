@@ -47,7 +47,7 @@ The bench checks placement, cart wood, mob targeting flags and displacement afte
 SNOWLAB_SLED=1 SNOWLAB_KITCHEN=1 SNOWLAB_TIMEOUT=240 tools/SnowLab/run.sh /tmp/snowlab-kitchen
 ```
 
-This run installs the four modules with the hammer, checks the two grill slots, recipe lists, fuel limit, heat and fermenter, and photographs the sled carrying a full load. Compare `Firebox.png` and `Firebox-later.png` to see the moving flames, and check `Firebox-side.png` for clipping. The test then moves the sled, unloads its zone and requests a respawn after death. Results are in `sled.txt`.
+This run installs all five modules with the hammer, crafts and repairs a bow at the rear workbench, checks the two grill slots, recipe lists, fuel limit, heat and fermenter, and photographs the sled carrying a full load. Compare `Firebox.png` and `Firebox-later.png` to see the moving flames, and check `Firebox-side.png` for clipping. The test then moves the sled, unloads its zone and requests a respawn after death. Results are in `sled.txt`.
 
 ## Sled impacts
 
@@ -65,13 +65,21 @@ SNOWLAB_AGGRO=1 tools/SnowLab/run.sh /tmp/snowlab-aggro
 
 The bench checks wild mobs, the raid flag, dungeon altitude, tame status and the player summon faction. An Asksvin hits a troll with a headbutt. The test records the health loss and checks that both mobs target the player once visible. See `aggro.txt` for the results.
 
+## Stealth
+
+```bash
+SNOWLAB_STEALTH=1 tools/SnowLab/run.sh /tmp/snowlab-stealth
+```
+
+The bench measures how far and how wide a troll sees the standing player in each of the four weathers, then checks that alerted mobs and bosses keep their full sight. See `stealth.txt` for the results.
+
 ## Severe storm
 
 ```bash
 SNOWLAB_STORM=1 tools/SnowLab/run.sh /tmp/snowlab-storm
 ```
 
-The bench switches the weather from clear to a severe storm and then to an ordinary snowstorm. `storm.txt` receives the weather variants and the results of the freezing, sprint, campfire, whirl and spawn checks. A single spawner tries to spawn a hare during the severe storm. Once the severe storm ends, the bench checks that the spawner still excludes deer, boars, leeches, necks and greylings and can spawn a hare. At the end, the bench removes the forced weather and checks the selection over 512 periods. The `storm.png` and `ordinary.png` screenshots show the difference from the same spot. If a check fails, the script exits with an error.
+The bench checks clear weather, snowfall and both types of snowstorm. It compares health lost per freezing tick with and without a torch, measures durability loss over one second of equipment use and checks protection with a wolf cape. It also checks that a stowed torch provides no warmth. `storm.txt` receives the weather variants and the results of the freezing, sprint, campfire, whirl and spawn checks. The bench checks that a hare cannot spawn during the severe storm. Once it ends, hares, deer and boars can spawn in the starting zone. Leeches, necks and greylings remain excluded. At the end, the bench removes the forced weather and checks the selection over 512 periods. The `storm.png` and `ordinary.png` screenshots show the difference from the same spot. If a check fails, the script exits with an error.
 
 ## Snowfall coverage
 
@@ -82,6 +90,14 @@ SNOWLAB_SNOWFALL=1 tools/SnowLab/run.sh tools/SnowLab/shots-final
 ```
 
 `roofs.txt` shows how many exposed roof sections have visible initial snow at an accumulation between 0 and 25% (excluding zero). In a successful check, both numbers are equal and greater than zero. If the sample is empty, the transition to accumulation could not be checked. The two series can be opened in [comparison mode](compare.html#snowfall).
+
+## Branch in the sky
+
+```bash
+SNOWLAB_SKY=1 tools/SnowLab/run.sh /tmp/sky
+```
+
+The bench looks up from the starting area in six directions in clear weather, then once at night and once in snowfall. `sky.txt` lists the materials of the branch with all shader properties, and its source textures are saved as `map-*.png`.
 
 ## Santa hats
 
@@ -130,6 +146,14 @@ SNOWLAB_UNDEAD=1 SNOWLAB_TIMEOUT=400 tools/SnowLab/run.sh /tmp/undead
 ```
 
 The bench lets an Abbys and then eight female draugr attack the player, records every blow, and checks the drops. It then draws 3,000 species for each zone. `undead.txt` lists the results, and the script exits with an error if a check fails. With `SNOWLAB_WALK=1`, one of each stands 20 m north of the character.
+
+## Undead hordes
+
+```bash
+SNOWLAB_HORDE=1 SNOWLAB_TIMEOUT=580 tools/SnowLab/run.sh /tmp/horde
+```
+
+The bench photographs 16 skeletons, 16 draugr and 16 female draugr in their armor, and dead draugr. It then keeps the natural terrain and vegetation, visits five horde places from 700 to 9,300 m and checks the number of members, nearby trees, outfits, archers, wandering, top speed while chasing the player, and that a destroyed horde stays gone. `horde.txt` lists the results, and the script exits with an error if a check fails. All other modes of the bench turn hordes off.
 
 ## Mountain slopes
 

@@ -330,6 +330,7 @@ namespace NorthAdventures.Content
         private void SetParked(bool value)
         {
             parked = value;
+            if (parked && view.GetZDO().GetBool(SledModules.Workbench)) ClearWorkbench();
             // Vagon refreshes mass every five seconds. Apply the same load calculation
             // immediately so the hitch never has to pull the parked mass.
             towMass = tow && !parked;
@@ -407,6 +408,14 @@ namespace NorthAdventures.Content
                 Tread(shoulder, ahead);
             }
             TreadRunners(ahead);
+        }
+
+        // The two runner tracks can leave a ridge down the middle of the worktop.
+        internal void ClearWorkbench()
+        {
+            Tread(footprint, transform.position - transform.forward * 3.2f);
+            TreadRunners(transform.position - transform.forward * 2.85f);
+            TreadRunners(transform.position - transform.forward * 3.75f);
         }
 
         // One footprint is two metres wide, which is too narrow for the whole sled.

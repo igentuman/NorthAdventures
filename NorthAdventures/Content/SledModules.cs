@@ -10,10 +10,13 @@ namespace NorthAdventures.Content
     internal sealed class SledModules : MonoBehaviour
     {
         internal const string Stove = "NA_SledStove", Bunk = "NA_SledBunk", Pot = "NA_SledPot", Mead = "NA_SledMead";
+        internal const string Workbench = "NA_SledWorkbench";
         internal static readonly int BunkId = Bunk.GetStableHashCode();
         public GameObject stove = null!, bunk = null!, pot = null!, mead = null!, embers = null!;
         public Transform pillow = null!, fuelArea = null!, oven = null!, barrelArea = null!;
-        internal CraftingStation station = null!;
+        public GameObject workbench = null!;
+        public Transform benchArea = null!;
+        internal CraftingStation stoveStation = null!, benchStation = null!;
         internal ZNetView View { get; private set; } = null!;
         internal ZDO Data => View.GetZDO();
         internal long Checkpoint => Data.GetLong(BunkId);
@@ -43,13 +46,15 @@ namespace NorthAdventures.Content
                 return mesh;
             }
 
-            modules.stove = Module(Stove, "Sled stove", "Fit to a sled. Burns wood in any weather. Roast food in the upper opening.",
+            modules.stove = Module(Stove, "$na_stove", "$na_stove_desc",
                 new RequirementConfig("Stone", 12), new RequirementConfig("Bronze", 2));
-            modules.bunk = Module(Bunk, "Sled sleeping shelf", "Fit to a sled. Sleep on hides and respawn beside the sled.",
+            modules.bunk = Module(Bunk, "$na_bunk", "$na_bunk_desc",
                 new RequirementConfig("FineWood", 6), new RequirementConfig("DeerHide", 4));
-            modules.pot = Module(Pot, "Sled cauldron", "Fit to a sled stove to cook cauldron recipes.",
+            modules.workbench = Module(Workbench, "$na_bench", "$na_bench_desc",
+                new RequirementConfig("Wood", 10), new RequirementConfig("Bronze", 2));
+            modules.pot = Module(Pot, "$na_pot", "$na_pot_desc",
                 new RequirementConfig("Tin", 10));
-            modules.mead = Module(Mead, "Sled mead ketill", "Fit to a sled stove. Includes a small fermenter.",
+            modules.mead = Module(Mead, "$na_mead", "$na_mead_desc",
                 new RequirementConfig("Tin", 5), new RequirementConfig("FineWood", 5), new RequirementConfig("Bronze", 2));
             modules.embers = visual.Find("NA_SledEmbers").gameObject;
             modules.embers.SetActive(false);
@@ -80,27 +85,49 @@ namespace NorthAdventures.Content
             modules.oven = Area(Stove, new Vector3(-.51f, 2.23f, -2.47f), new Vector3(.95f, .54f, 1.04f));
             modules.fuelArea = Area("Fuel", new Vector3(-.51f, 1.72f, -2.47f), new Vector3(.95f, .48f, 1.04f));
             modules.barrelArea = Area(Mead, new Vector3(-.54f, 1.92f, -1.43f), new Vector3(.98f, .9f, .9f));
+            modules.benchArea = Area(Workbench, new Vector3(0, 1.05f, -3.25f), new Vector3(1.94f, .4f, .62f));
         }
 
-        private void AddStation()
+        private CraftingStation AddStation(string prefab)
         {
             // InventoryGui.DoCrafting reads the ZDO directly from the station object.
-            // Keep the clickable opening on the stove and the station on the networked sled.
-            station = gameObject.AddComponent<CraftingStation>();
-            station.m_name = "Sled stove";
-            station.m_icon = ZNetScene.instance.GetPrefab("piece_cauldron").GetComponent<CraftingStation>().m_icon;
+            // Both stations need the sled root even though their interaction areas are separate.
+            var source = ZNetScene.instance.GetPrefab(prefab).GetComponent<CraftingStation>();
+            var station = gameObject.AddComponent<CraftingStation>();
+            station.m_icon = source.m_icon;
             station.m_useDistance = 7;
             station.m_discoverRange = 0;
-            station.m_craftingSkill = Skills.SkillType.Cooking;
-            station.m_canRepair = station.m_craftRequireFire = station.m_craftRequireRoof = false;
+            station.m_craftRequireFire = station.m_craftRequireRoof = false;
+            if (prefab == "piece_cauldron")
+            {
+                station.m_name = "$na_stove";
+                station.m_craftingSkill = Skills.SkillType.Cooking;
+                station.m_canRepair = false;
+            }
+            else
+            {
+                station.m_name = source.m_name;
+                station.m_craftingSkill = source.m_craftingSkill;
+                station.m_canRepair = source.m_canRepair;
+                station.m_showBasicRecipies = source.m_showBasicRecipies;
+                station.m_useAnimation = source.m_useAnimation;
+                station.m_rangeBuild = source.m_rangeBuild;
+                station.m_extraRangePerLevel = source.m_extraRangePerLevel;
+                station.m_connectionPoint = benchArea;
+                station.m_craftItemEffects = source.m_craftItemEffects;
+                station.m_craftItemDoneEffects = source.m_craftItemDoneEffects;
+                station.m_craftItemDoneFailEffects = source.m_craftItemDoneFailEffects;
+                station.m_repairItemDoneEffects = source.m_repairItemDoneEffects;
+            }
+            return station;
         }
 
-        internal static bool IsModule(string name) => name == Stove || name == Bunk || name == Pot || name == Mead;
+        internal static bool IsModule(string name) => name == Stove || name == Bunk || name == Pot || name == Mead || name == Workbench;
 
         internal bool CanInstall(string name, bool flash) =>
             View && View.IsValid() && !GetComponent<Vagon>().InUse() &&
             (name == Bunk ? Checkpoint == 0 : !Data.GetBool(name)) &&
-            (name == Bunk || name == Stove || Data.GetBool(Stove)) &&
+            (name == Bunk || name == Stove || name == Workbench || Data.GetBool(Stove)) &&
             !Location.IsInsideNoBuildLocation(transform.position) && PrivateArea.CheckAccess(transform.position, 0, flash);
 
         internal void Install(Piece piece)
@@ -109,6 +136,7 @@ namespace NorthAdventures.Content
             string name = piece.name;
             if (name == Bunk) Data.Set(BunkId, BitConverter.ToInt64(Guid.NewGuid().ToByteArray(), 0));
             else Data.Set(name, true);
+            if (name == Workbench) GetComponent<SledBody>().ClearWorkbench();
             Refresh();
             piece.m_placeEffect.Create(transform.position, transform.rotation);
         }
@@ -127,7 +155,10 @@ namespace NorthAdventures.Content
             if (!View.IsValid()) return;
             bool installed = Data.GetBool(Stove);
             stove.SetActive(installed);
-            if (installed && !station) AddStation();
+            if (installed && !stoveStation) stoveStation = AddStation("piece_cauldron");
+            workbench.SetActive(Data.GetBool(Workbench));
+            if (workbench.activeSelf && !benchStation) benchStation = AddStation("piece_workbench");
+            benchArea.gameObject.SetActive(workbench.activeSelf);
             oven.gameObject.SetActive(installed);
             fuelArea.gameObject.SetActive(installed);
             pot.SetActive(installed && Data.GetBool(Pot));
@@ -144,7 +175,7 @@ namespace NorthAdventures.Content
             if (bunk.activeSelf && SledSpawn.Current(this)) Game.instance.GetPlayerProfile().ClearCustomSpawnPoint();
             if (!View.IsOwner()) return;
             Kitchen.DropContents();
-            foreach (var module in new[] { stove, bunk, pot, mead })
+            foreach (var module in new[] { stove, bunk, pot, mead, workbench })
             {
                 if (!module.activeSelf) continue;
                 var recipe = ZNetScene.instance.GetPrefab(module.name).GetComponent<Piece>();

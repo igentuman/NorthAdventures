@@ -77,7 +77,7 @@ namespace NorthAdventures.Content
             }
 
             var rock = prefab.GetComponent<MineRock5>();
-            rock.m_name = "Ice crystal";
+            rock.m_name = "$na_crystal";
             rock.m_health = 40;
             rock.m_dropItems.m_dropMin = 2;
             rock.m_dropItems.m_dropMax = 4;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using NorthAdventures.Content;
 using UnityEngine;
@@ -27,6 +28,34 @@ namespace NorthAdventures.Patches
 
         [HarmonyFinalizer, HarmonyPatch(typeof(ZoneSystem), "SpawnLocation")]
         private static void Exit(Vector3? __state) => entrance = __state;
+
+        // The proxy is created once during generation, while the location asset is still loaded.
+        [HarmonyPrefix, HarmonyPatch(typeof(ZoneSystem), "CreateLocationProxy")]
+        private static void BearHoney(ZoneSystem.ZoneLocation location, Vector3 pos, Quaternion rotation,
+            ZoneSystem.SpawnMode mode, List<GameObject> spawnedGhostObjects)
+        {
+            if (location.m_prefabName != "BearCave" || mode == ZoneSystem.SpawnMode.Client) return;
+
+            var root = location.m_prefab.Asset.transform;
+            // The sleeping bear is optional, but its marker still identifies the den.
+            var bed = root.Find("Interior/room (1)/Bear/Spawner_Bjorn_sleeping");
+            if (!bed) return;
+
+            var honey = Loot.Create("Honey", 15);
+            if (honey == null) return;
+            var point = pos + rotation * root.InverseTransformPoint(bed.position) + Vector3.up * 0.5f;
+            bool ghost = mode == ZoneSystem.SpawnMode.Ghost;
+            if (ghost) ZNetView.StartGhostInit();
+            try
+            {
+                var drop = ItemDrop.DropItem(honey, honey.m_stack, point, Quaternion.identity);
+                if (ghost) spawnedGhostObjects.Add(drop.gameObject);
+            }
+            finally
+            {
+                if (ghost) ZNetView.FinishGhostInit();
+            }
+        }
 
         // Both starter cabins normally roll their only chest at 50%. Keep the original
         // random draw so subsequent objects in the building still use the same seed.

@@ -38,7 +38,7 @@ namespace NorthAdventures.Content
                 case "JotunWarrior": case "JotunWitch": case "Barka":
                 case Creatures.Abbys: return 1;
                 case "Greydwarf_Elite": case "Greydwarf_Shaman": case "Draugr_Elite":
-                case "BlobElite": case "Hatchling": case "Deathsquito": case "Seeker":
+                case "BlobElite": case "Hatchling": case "Seeker":
                 case "Asksvin": case "Charred_Melee": case "ElakingLantern": case "Moose":
                 case "Greydwarf_Shaman_Frozen": return 3;
                 default: return 6;

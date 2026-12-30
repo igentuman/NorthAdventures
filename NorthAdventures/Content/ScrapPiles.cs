@@ -1,9 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using HarmonyLib;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace NorthAdventures.Content
 {
@@ -15,7 +13,6 @@ namespace NorthAdventures.Content
         private const float Scale = 1.5f;
         private const float Clearing = 7;
 
-        private static readonly Type ClearArea = AccessTools.Inner(typeof(ZoneSystem), "ClearArea");
         private static readonly List<Vector3> Places = new List<Vector3>();
         private static ZoneSystem? owner;
 
@@ -67,28 +64,13 @@ namespace NorthAdventures.Content
             foreach (var site in Sites(zones))
             {
                 if (ZoneSystem.GetZone(site) != zone) continue;
-                var prefab = ZNetScene.instance.GetPrefab(Prefab);
-                if (!prefab)
-                {
-                    Plugin.Log.LogError($"Missing prefab {Prefab}");
-                    return;
-                }
                 var point = site;
                 zones.GetGroundData(ref point, out var normal, out _, out _, out _);
                 var rotation = Quaternion.FromToRotation(Vector3.up, normal) *
                     Quaternion.Euler(0, Mathf.Abs(site.x * 7 + site.z * 13) % 360, 0);
 
-                bool ghost = mode == ZoneSystem.SpawnMode.Ghost;
-                if (ghost) ZNetView.StartGhostInit();
-                var pile = Object.Instantiate(prefab, point, rotation);
-                pile.GetComponent<ZNetView>().SetLocalScale(Vector3.one * Scale);
-                if (ghost)
-                {
-                    spawned.Add(pile);
-                    ZNetView.FinishGhostInit();
-                }
-                // Keep trees and boulders from growing through the pile.
-                clearAreas.Add(Activator.CreateInstance(ClearArea, point, Clearing));
+                if (ZoneResources.Spawn(Prefab, point, rotation, mode, spawned, Scale))
+                    ZoneResources.Clear(clearAreas, point, Clearing);
             }
         }
     }

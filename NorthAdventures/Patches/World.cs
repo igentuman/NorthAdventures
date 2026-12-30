@@ -13,6 +13,17 @@ namespace NorthAdventures.Patches
         [HarmonyPostfix, HarmonyPatch("SetupLocations")]
         private static void Configure(ZoneSystem __instance) => Locations.Configure(__instance);
 
+        // Vanilla counts every instance of the prefab, including those saved in other rings.
+        [HarmonyPrefix, HarmonyPatch("CountNrOfLocation")]
+        private static bool CountRuins(ZoneSystem __instance, ZoneSystem.ZoneLocation location, ref int __result)
+        {
+            if (!Rules.HasAncientPots(location.m_prefabName)) return true;
+            int ring = Rules.Zone(location.m_minDistanceFromCenter);
+            __result = __instance.GetLocationList().Count(site => site.m_location.m_prefabName == location.m_prefabName &&
+                Rules.Zone(Utils.LengthXZ(site.m_position)) == ring);
+            return false;
+        }
+
         [HarmonyPostfix, HarmonyPatch("ClearNonPlacedLocations")]
         private static void Reserve(ZoneSystem __instance) => Locations.Reserve(__instance);
 
@@ -23,11 +34,14 @@ namespace NorthAdventures.Patches
             if (mode != ZoneSystem.SpawnMode.Client) pos.y -= Locations.Sink(location);
         }
 
-        // Runs before the vegetation, which then grows around the pile.
+        // Locations are already in place, but trees and boulders still respect new clearings.
         [HarmonyPrefix, HarmonyPatch("PlaceVegetation")]
-        private static void Scrap(ZoneSystem __instance, Vector2s zoneID, IList clearAreas,
-            ZoneSystem.SpawnMode mode, List<GameObject> spawnedObjects) =>
+        private static void Resources(ZoneSystem __instance, Vector2s zoneID, IList clearAreas,
+            ZoneSystem.SpawnMode mode, List<GameObject> spawnedObjects)
+        {
             ScrapPiles.Place(__instance, zoneID, clearAreas, mode, spawnedObjects);
+            ZoneResources.PlaceRoot(__instance, zoneID, clearAreas, mode, spawnedObjects);
+        }
 
         [HarmonyPostfix, HarmonyPatch("GenerateLocationsIfNeeded")]
         private static void Validate(ZoneSystem __instance)

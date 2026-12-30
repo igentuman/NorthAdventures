@@ -7,6 +7,7 @@ namespace NorthAdventures.Content
     {
         internal const float TopSpeed = 20;
         internal const float ImpactSpeed = 4;
+        internal const float SlackSpeed = .3f;
 
         // Only a rider or tow rope can release a parked sled. Dismounting at speed
         // leaves it coasting until it slows on the ground.
@@ -25,6 +26,19 @@ namespace NorthAdventures.Content
         // the resistance rises sharply, so a mountain side does not outrun zone loading.
         internal static float Slowdown(float speed) =>
             .8f + .008f * speed * speed + 2 * Math.Max(0, speed - TopSpeed);
+
+        // The grappling rope outpulls gravity on slopes up to about 40 degrees. It fades out above the
+        // top speed, so a downhill shot can't stack up speed without limit.
+        internal static float Pull(float speed) => 14 * Math.Clamp((TopSpeed + 5 - speed) / 5, 0, 1);
+
+        // The rope drops six metres short of the target, which leaves room to steer past it. It also
+        // drops as soon as the sled has passed the target or got stuck. A sled that first has to
+        // stop, because the hook hit something behind it, gets more time.
+        internal static bool LetGo(float distance, bool reeling, float slackTime) =>
+            distance < 6 || slackTime > (reeling ? .3f : 1.5f);
+
+        // Degrees per second that the rope turns the nose for each degree it points aside.
+        internal static float Swing(float angle) => Math.Clamp(2 * angle, -60, 60);
 
         // Runners only bite while the sled moves, and a fast sled takes wider turns.
         internal static float TurnRate(float forwardSpeed) =>

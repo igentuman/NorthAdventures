@@ -57,6 +57,14 @@ SNOWLAB_SLED=impact tools/SnowLab/run.sh /tmp/snowlab-impact
 
 The bench launches sleds in separate lanes on level ground. It checks that they pass through bushes and young trees, wound a beech, fell a snowy fir, break sections off intact and fractured boulders and hit a troll only once with both runners. The speeds in `sled.txt` are measured at launch. The sleds slow down before contact.
 
+## Sled and grappling hook
+
+```bash
+SNOWLAB_SLED=grapple tools/SnowLab/run.sh /tmp/snowlab-grapple
+```
+
+The bench seats the player on a sled, equips and loads the grappling hook and shoots a boulder aside on level ground, then one up a 25 degree slope. It checks the speed, the turn towards the target, that the sled stays on the ground, that the rope drops and that the hook loads again. See `grapple.txt` for the results. With `SNOWLAB_WALK=1`, the character starts beside a sled with the hook in the inventory.
+
 ## Mob targeting
 
 ```bash
@@ -130,6 +138,14 @@ SNOWLAB_CRYSTALS=1 SNOWLAB_TIMEOUT=500 tools/SnowLab/run.sh /tmp/crystals
 ```
 
 The bench keeps the natural terrain and vegetation, visits nine distances from 200 to 9,400 m, counts the generated crystals and captures the nearest one at each stop. It then clears a spot near the start, hits a crystal with a sword, an axe and a stone pickaxe, and throws dynamite at another. `crystals.txt` lists the results, and the script exits with an error if a check fails.
+
+## Yggdrasil trees and roots
+
+```bash
+SNOWLAB_YGGDRASIL=1 tools/SnowLab/run.sh /tmp/yggdrasil
+```
+
+The bench visits both edges of ring 6 and a Dvergr guard tower. It checks the positions of all generated shoots and roots, checks the frost textures and original shaders at each level of detail, and captures a tree and the nearby root. See `yggdrasil.txt` for the results.
 
 ## Scrap piles
 

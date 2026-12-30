@@ -12,7 +12,7 @@ namespace NorthAdventures
     {
         public const string PluginGuid = "com.igentuman.north_adventures";
         public const string PluginName = "NorthAdventures";
-        public const string PluginVersion = "1.0.5";
+        public const string PluginVersion = "1.0.8";
 
         internal static BepInEx.Logging.ManualLogSource Log { get; private set; } = null!;
 
@@ -23,6 +23,8 @@ namespace NorthAdventures
             Log = Logger;
             Translations.Register();
             _harmony.PatchAll(typeof(Plugin).Assembly);
+            new Terminal.ConsoleCommand("allowmap", "Enable the map and minimap for this world.",
+                Patches.Progression.AllowMap, onlyServer: true, remoteCommand: true);
             PrefabManager.OnVanillaPrefabsAvailable += Content.BossLantern.Register;
             PrefabManager.OnVanillaPrefabsAvailable += Content.EikthyrCape.Register;
             PrefabManager.OnVanillaPrefabsAvailable += Content.Sled.Register;

@@ -62,6 +62,26 @@ namespace NorthAdventures.Content
                 site.m_minTerrainDelta = 0;
                 site.m_maxTerrainDelta = Mathf.Max(3, site.m_maxTerrainDelta);
             }
+            // SetupLocations has already indexed the originals by hash for loading and networking.
+            var ruins = system.m_locations.Where(s => s.m_enable && s.m_quantity > 0 &&
+                Rules.HasAncientPots(s.m_prefabName) && Rules.Zone(s.m_minDistanceFromCenter) == 7).ToArray();
+            for (int ring = 3; ring <= 6; ring++)
+            {
+                // Round the running total so small variants still contribute to the ring's quota.
+                int total = 0;
+                foreach (var ruin in ruins)
+                {
+                    int count = Rules.ExtraRuinCount(ring, total + ruin.m_quantity) - Rules.ExtraRuinCount(ring, total);
+                    total += ruin.m_quantity;
+                    if (count == 0) continue;
+                    var copy = ruin.Clone();
+                    copy.m_quantity = count;
+                    copy.m_minDistanceFromCenter = (ring - 1) * Rules.Width + 48;
+                    copy.m_maxDistanceFromCenter = ring * Rules.Width - 48;
+                    system.m_locations.Add(copy);
+                }
+            }
+
             // Counts are kept low enough to leave room for driving a sled between the obstacles.
             foreach (var plant in system.m_vegetation)
             {
@@ -124,6 +144,24 @@ namespace NorthAdventures.Content
                         break;
                     case "rock1_mountain":
                         Boulders(plant, 0, 2, 30, 80);
+                        break;
+                    case "YggaShoot1":
+                    case "YggaShoot2":
+                    case "YggaShoot3":
+                    case "YggaShoot_small1":
+                        // The second small-shoot entry uses the same seed and a Mistlands forest check.
+                        if (plant.m_inForest || !string.IsNullOrEmpty(plant.AltBiomeParent)) break;
+                        plant.m_biome = Biome.DeepNorth;
+                        plant.m_minDistanceFromCenter = 5 * Rules.Width;
+                        // The vegetation check includes its maximum, but 7,500 m belongs to ring 7.
+                        plant.m_maxDistanceFromCenter = 6 * Rules.Width - .001f;
+                        // Mistlands shoots normally grow on cliffs. Plant these on the forest floor.
+                        plant.m_snapToStaticSolid = false;
+                        plant.m_blockCheck = true;
+                        plant.m_terrainDeltaRadius = 0;
+                        plant.m_maxTilt = 45;
+                        plant.m_minAltitude = 4;
+                        Trees(plant, 0, plant.m_prefab.name == "YggaShoot_small1" ? 2 : 1, .38f);
                         break;
                     case "SnowFirTree":
                     case "SnowFirTree 2":

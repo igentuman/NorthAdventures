@@ -25,6 +25,11 @@ namespace NorthAdventures.Patches
         internal static bool SevereOutside => OutdoorName == Severe;
         internal static bool IsStorm(string? name) => name == Storm || name == Severe;
 
+        // ParticleMist uses the registered volumes for both rendering and visibility checks.
+        [HarmonyPrefix, HarmonyPatch(typeof(Mister), "OnEnable")]
+        private static bool AllowMist(Mister __instance) =>
+            WorldGenerator.instance?.m_world.m_menu != false || Character.InInterior(__instance.transform);
+
         [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "SetupLocations")]
         private static void Register()
         {

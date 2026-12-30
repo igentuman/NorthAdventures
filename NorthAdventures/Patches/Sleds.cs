@@ -4,6 +4,25 @@ using UnityEngine;
 
 namespace NorthAdventures.Patches
 {
+    [HarmonyPatch(typeof(Player), "UpdateBaseValue")]
+    internal static class SledRaids
+    {
+        private static void Postfix(Player __instance, float ___m_baseValueUpdateTimer, int ___m_baseValue)
+        {
+            // Vanilla resets the timer on each two-second sample. Only change the raid
+            // report, leaving the player's actual base value intact for home safety.
+            const int raidThreshold = 3;
+            if (___m_baseValueUpdateTimer != 0f || ___m_baseValue >= raidThreshold) return;
+
+            var data = ZNet.instance.m_serverSyncedPlayerData;
+            string value = SledModules.IsNearSled(__instance.transform.position, 20f)
+                ? raidThreshold.ToString() : ___m_baseValue.ToString();
+            if (data.TryGetValue(Player.BaseValueKey, out var previous) && previous == value) return;
+            data[Player.BaseValueKey] = value;
+            RandEventSystem.SetRandomEventsNeedsRefresh();
+        }
+    }
+
     [HarmonyPatch(typeof(Vagon))]
     internal static class Sleds
     {

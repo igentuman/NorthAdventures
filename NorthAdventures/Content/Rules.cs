@@ -12,12 +12,14 @@ namespace NorthAdventures.Content
 
         internal static bool Excluded(string name, int zone) =>
             name == "Leech" || name == "Leech_cave" || name == "Neck" || name == "Greyling" ||
-            (zone > 2 && IsDeerOrBoar(name));
+            name == "Deathsquito" || (zone > 2 && IsDeerOrBoar(name));
 
         internal static int LocationQuantity(int zone, string name, int quantity)
         {
             if (zone == 3)
                 return name.StartsWith("SunkenCrypt", StringComparison.Ordinal) ? 0 : Math.Min(400, quantity);
+            // The game places 20. A zero means the fortress is disabled and stays that way.
+            if (zone == 7 && name == "CharredFortress" && quantity > 0) return 30;
             if (zone != 1 && zone != 2) return quantity;
 
             // Limit surface structures without thinning dungeons, traders or runestones.
@@ -34,6 +36,21 @@ namespace NorthAdventures.Content
             return structure && capped > 0 ? Math.Max(1, (int)Math.Round(capped * 0.4)) : capped;
         }
 
+        internal static bool HasAncientPots(string name) =>
+            name == "CharredRuins1" || name == "CharredRuins2" || name == "CharredRuins3" ||
+            name == "CharredRuins4" || name == "CharredTowerRuins1";
+
+        internal static int ExtraRuinCount(int ring, int ashlandsCount)
+        {
+            int percent = ring switch { 3 => 10, 4 => 20, 5 => 35, 6 => 55, _ => 0 };
+            // Equal-width rings have areas proportional to 2r - 1. Scale density relative to ring 7.
+            return (int)Math.Round(ashlandsCount * (2 * ring - 1) * percent / 1300.0);
+        }
+
+        internal static bool HasYggdrasilRoot(int zone, string name) => zone == 6 &&
+            (name == "Mistlands_GuardTower1_new" || name == "Mistlands_GuardTower2_new" ||
+             name == "Mistlands_GuardTower3_new" || name == "Mistlands_Lighthouse1_new");
+
         internal const int ScrapPiles = 20;
 
         // One pile per equal slice of the third ring, alternating between its inner and outer half.
@@ -44,7 +61,7 @@ namespace NorthAdventures.Content
             return ((float)(radius * Math.Cos(angle)), (float)(radius * Math.Sin(angle)));
         }
 
-        internal const int HordeCell = 1000, HordeDays = 7, HordeMin = 30, HordeMax = 50;
+        internal const int HordeCell = 600, HordeDays = 7, HordeMin = 30, HordeMax = 50;
 
         // The map is split into square cells. Every cell gets a new random place for its horde each week.
         internal static int HordeCellOf(float coordinate) => (int)Math.Floor(coordinate / HordeCell);

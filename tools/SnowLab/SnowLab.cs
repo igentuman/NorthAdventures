@@ -33,9 +33,11 @@ public class SnowLab : BaseUnityPlugin
     static readonly bool Frost = Environment.GetEnvironmentVariable("SNOWLAB_FROST") == "1";
     static readonly bool Lantern = Environment.GetEnvironmentVariable("SNOWLAB_LANTERN") == "1";
     static readonly bool Impacts = Environment.GetEnvironmentVariable("SNOWLAB_SLED") == "impact";
-    static readonly bool Sleds = Impacts || Environment.GetEnvironmentVariable("SNOWLAB_SLED") == "1";
+    static readonly bool Grapple = Environment.GetEnvironmentVariable("SNOWLAB_SLED") == "grapple";
+    static readonly bool Sleds = Impacts || Grapple || Environment.GetEnvironmentVariable("SNOWLAB_SLED") == "1";
     static readonly bool Crystals = Environment.GetEnvironmentVariable("SNOWLAB_CRYSTALS") == "1";
     static readonly bool Scrap = Environment.GetEnvironmentVariable("SNOWLAB_SCRAP") == "1";
+    static readonly bool Yggdrasil = Environment.GetEnvironmentVariable("SNOWLAB_YGGDRASIL") == "1";
     static readonly bool Horde = Environment.GetEnvironmentVariable("SNOWLAB_HORDE") == "1";
     static readonly bool Undead = Environment.GetEnvironmentVariable("SNOWLAB_UNDEAD") == "1";
     static readonly bool Sky = Environment.GetEnvironmentVariable("SNOWLAB_SKY") == "1";
@@ -92,7 +94,7 @@ public class SnowLab : BaseUnityPlugin
     [HarmonyPostfix, HarmonyPatch(typeof(WorldGenerator), nameof(WorldGenerator.GetBiomeHeight))]
     static void Level(WorldGenerator __instance, float wy, ref float __result, ref Color mask)
     {
-        if (Mountains || Drifts || Crystals || Scrap || Horde || __instance.m_world.m_name != "SnowLab") return;
+        if (Mountains || Drifts || Crystals || Scrap || Yggdrasil || Horde || __instance.m_world.m_name != "SnowLab") return;
         if (Sleds)
         {
             // Keeps the natural deep snow and replaces only the ground under it.
@@ -106,6 +108,7 @@ public class SnowLab : BaseUnityPlugin
     [HarmonyPostfix, HarmonyPatch(typeof(ZoneSystem), "ClearNonPlacedLocations"), HarmonyPriority(Priority.Last)]
     static void Arrange(ZoneSystem __instance)
     {
+        if (Yggdrasil) return;
         var zones = __instance;
         if (!Drifts && !Crystals && !Scrap && !Horde) zones.m_vegetation.Clear();
         foreach (var location in zones.m_locations) location.m_quantity = 0;
@@ -157,9 +160,11 @@ public class SnowLab : BaseUnityPlugin
         else if (Hats) yield return HatShots(walk);
         else if (Frost) yield return FrostShots();
         else if (Lantern) yield return LanternCheck(walk);
+        else if (Grapple) yield return GrappleCheck(walk);
         else if (Sleds) yield return SledCheck(walk);
         else if (Crystals) yield return CrystalCheck(walk);
         else if (Scrap) yield return ScrapCheck(walk);
+        else if (Yggdrasil) yield return YggdrasilCheck(walk);
         else if (Horde) yield return HordeCheck(walk);
         else if (Undead) yield return UndeadCheck(walk);
         else if (Sky) yield return SkyShots(walk);
@@ -769,15 +774,16 @@ public class SnowLab : BaseUnityPlugin
     static float SledHill(float z) => 42 + 46.63f * Mathf.Clamp01((z - 60) / 100) - 46.63f * Mathf.Clamp01((z - 185) / 100);
 
     static Vector3? steering;
-    static bool sprinting;
+    static bool sprinting, shooting;
 
     // The game reads the keyboard on every physics step, so test input has to replace it here.
-    [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.SetControls))]
-    static void Drive(Player __instance, ref Vector3 movedir, ref bool run)
+    [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.SetControls)), HarmonyPriority(Priority.First)]
+    static void Drive(Player __instance, ref Vector3 movedir, ref bool run, ref bool attack)
     {
         if (steering == null || __instance != Player.m_localPlayer) return;
         movedir = steering.Value;
         run = sprinting;
+        attack |= shooting;
         // Otherwise the speeds would show when the stamina ran out.
         __instance.AddStamina(100);
     }
@@ -1369,6 +1375,141 @@ public class SnowLab : BaseUnityPlugin
             !sled && Dropped("FineWood") == 10 && Dropped("Bronze") == 2 && Dropped("BronzeNails") == 10 && iron == 900);
         steering = null;
         if (!passed) File.WriteAllText(Path.Combine(output, "failed"), "Check sled.txt");
+    }
+
+    static IEnumerator GrappleCheck(bool walk)
+    {
+        var player = Player.m_localPlayer;
+        Raven.m_tutorialsEnabled = false;
+        string report = Path.Combine(output, "grapple.txt");
+        File.WriteAllText(report, "");
+        bool passed = true;
+        void Check(string what, bool ok)
+        {
+            File.AppendAllText(report, what + (ok ? " OK" : " FAILED") + "\n");
+            passed &= ok;
+        }
+        Vector3 Ground(float x, float z) => new Vector3(x, SledHill(z), z);
+        while (!player.TeleportTo(Ground(-3, 5) + Vector3.up, Quaternion.identity, true)) yield return null;
+        while (player.IsTeleporting() || !ZoneSystem.instance.IsActiveAreaLoaded()) yield return null;
+        yield return new WaitForSeconds(1);
+        var scene = ZNetScene.instance;
+        var gun = player.PickupPrefab(ObjectDB.instance.GetItemPrefab("GrapplingHook"));
+        player.UnequipItem(gun, false);
+        if (walk) yield return new WaitForSeconds(1);
+        var sled = Instantiate(scene.GetPrefab("NA_Sled"), Ground(0, 5) + Vector3.up * .2f, Quaternion.identity);
+        var body = sled.GetComponent<Rigidbody>();
+        if (walk) yield break;
+        var seat = (Interactable)sled.GetComponentsInChildren<MonoBehaviour>().First(c => c.GetType().Name == "SledSeat");
+        yield return new WaitForSeconds(1);
+        seat.Interact(player, false, false);
+        yield return new WaitForSeconds(.5f);
+        player.UseItem(null, gun, false);
+        yield return new WaitForSeconds(4);
+        Check("Hook in hand and loaded while seated", player.IsAttached() && player.GetCurrentWeapon() == gun && player.IsWeaponLoaded());
+
+        // The first target stands aside, so the nose has to turn. The second shot goes up the hill.
+        foreach (var (label, target, minimum) in new[] {
+            ("Level", Ground(10, 36), 10f), ("Hill", Ground(0, 92), 6f) })
+        {
+            if (label == "Hill")
+            {
+                sled.transform.SetPositionAndRotation(Ground(0, 63) + Vector3.up * .3f, Quaternion.Euler(-25, 0, 0));
+                body.position = sled.transform.position;
+                body.rotation = sled.transform.rotation;
+                body.linearVelocity = body.angularVelocity = Vector3.zero;
+                for (float t = 0; t < 6 && !player.IsWeaponLoaded(); t += Time.deltaTime) yield return null;
+            }
+            var rock = Instantiate(scene.GetPrefab("rock1_mountain"), target, Quaternion.identity);
+            yield return new WaitForSeconds(.5f);
+            steering = Vector3.zero;
+            shooting = true;
+            player.SetLookDir((target + Vector3.up * 2 - player.GetEyePoint()).normalized);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            shooting = false;
+            for (float t = 0; t < 1.5f && !GrapplingPoint.m_localGrappler; t += Time.deltaTime) yield return null;
+            Check(label + ": hook caught", GrapplingPoint.m_localGrappler);
+            Vector3 point = GrapplingPoint.m_localGrappler ? GrapplingPoint.m_localGrappler.transform.position : target;
+            float reach = Vector3.Distance(sled.transform.position, point);
+            float top = 0, hop = 0, turned = 0, clock = 0;
+            bool seated = true, shot = false;
+            while (GrapplingPoint.m_localGrappler && clock < 8)
+            {
+                yield return new WaitForFixedUpdate();
+                clock += Time.fixedDeltaTime;
+                var p = sled.transform.position;
+                top = Mathf.Max(top, body.linearVelocity.magnitude);
+                hop = Mathf.Max(hop, p.y - SledHill(p.z));
+                turned = Mathf.Max(turned, Mathf.Abs(Mathf.DeltaAngle(0, sled.transform.eulerAngles.y)));
+                seated &= player.IsAttached();
+                if (shot) continue;
+                shot = true;
+                // Runs alongside, because the screenshot takes a second and would hide most of the pull.
+                player.StartCoroutine(Shot("Grapple-" + label, Vector3.up * 1.4f, 7, 12, 60, sled.transform));
+            }
+            GameCamera.instance.enabled = true;
+            float left = Vector3.Distance(sled.transform.position, point);
+            Check($"{label}: {top:0.0} m/s, turned {turned:0} degrees, highest hop {hop:0.0} m, rope of {reach:0} m dropped {left:0.0} m short after {clock:0.0} s",
+                top > minimum && left < 9 && hop < 1.5f && clock < 8 && seated && (label == "Hill" || turned > 5));
+            steering = null;
+            ZNetScene.instance.Destroy(rock);
+        }
+        for (float t = 0; t < 6 && !player.IsWeaponLoaded(); t += Time.deltaTime) yield return null;
+        Check("Loads again after the rope drops", player.IsWeaponLoaded());
+        steering = null;
+        if (!passed) File.WriteAllText(Path.Combine(output, "failed"), "Check grapple.txt");
+    }
+
+    static IEnumerator YggdrasilCheck(bool walk)
+    {
+        var player = Player.m_localPlayer;
+        EnvMan.instance.m_debugTime = .5f;
+        Hud.instance.m_userHidden = !walk;
+        Raven.m_tutorialsEnabled = false;
+        var tower = ZoneSystem.instance.GetLocationList().First(l => l.m_location.m_prefabName == "Mistlands_GuardTower1_new");
+        var report = Path.Combine(output, "yggdrasil.txt");
+        File.WriteAllText(report, "");
+        bool passed = true;
+        void Check(string what, bool ok)
+        {
+            File.AppendAllText(report, what + (ok ? " OK" : " FAILED") + "\n");
+            passed &= ok;
+        }
+        foreach (var point in new[] { Vector3.forward * 6250, Vector3.forward * 7500, tower.m_position })
+        {
+            var landing = point;
+            landing.y = WorldGenerator.instance.GetHeight(point.x, point.z) + 2;
+            while (!player.TeleportTo(landing, Quaternion.identity, true)) yield return null;
+            while (player.IsTeleporting() || !ZoneSystem.instance.IsActiveAreaLoaded()) yield return null;
+            yield return new WaitForSecondsRealtime(2);
+        }
+        if (walk) yield break;
+        foreach (var name in new[] { "YggaShoot1", "YggaShoot2", "YggaShoot3", "YggaShoot_small1", "YggdrasilRoot" })
+        {
+            var objects = new List<ZDO>();
+            int index = 0;
+            while (!ZDOMan.instance.GetAllZDOsWithPrefabIterative(name, objects, ref index)) { }
+            Check($"{objects.Count} {name} in ring 6", objects.Count > 0 &&
+                objects.Select(o => Utils.LengthXZ(o.GetPosition())).All(r => r >= 6250 && r < 7500));
+            var live = FindObjectsByType<ZNetView>(FindObjectsSortMode.None)
+                .Where(v => Utils.GetPrefabName(v.gameObject) == name)
+                .OrderBy(v => Utils.DistanceXZ(v.transform.position, tower.m_position)).FirstOrDefault();
+            Check(name + " loaded", live);
+            if (!live) continue;
+            bool root = name == "YggdrasilRoot";
+            var materials = live.GetComponentsInChildren<MeshRenderer>(true).SelectMany(r => r.sharedMaterials).ToList();
+            Check($"{name} frost on {materials.Count} materials", materials.Count > 0 &&
+                materials.All(m => m.mainTexture is RenderTexture && m.shader.name ==
+                    (root ? "Custom/Yggdrasil_root" : "Custom/Vegetation")));
+            var pos = live.transform.position;
+            if (root) Check("Root by tower", Mathf.Abs(Utils.DistanceXZ(pos, tower.m_position) - 24) < .1f);
+            if (root)
+                yield return Shot(name, pos + Vector3.up * 2, 13, 25, live.transform.eulerAngles.y + 180);
+            else if (name == "YggaShoot1")
+                yield return Shot(name, pos + Vector3.up * 8, 18, 8);
+        }
+        if (!passed) File.WriteAllText(Path.Combine(output, "failed"), "Check yggdrasil.txt");
     }
 
     static IEnumerator ScrapCheck(bool walk)

@@ -131,9 +131,9 @@ namespace NorthAdventures.Content
             {
                 Clear();
                 night = current;
-                int roll = Random.Range(0, 4);
-                mode = roll < 2 ? 0 : roll - 1;
-                gifts = Random.Range(1, 4);
+                int roll = Random.Range(0, 8);
+                mode = roll < 6 ? 0 : roll - 5;
+                gifts = 1;
                 delivered = 0;
                 dropHeights = default;
                 start = 0;

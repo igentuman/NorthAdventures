@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using NorthAdventures.Content;
 using UnityEngine;
@@ -7,13 +8,41 @@ namespace NorthAdventures.Patches
     [HarmonyPatch]
     internal static class Progression
     {
+        private const string MapAllowed = "na_allowmap";
+
+        [HarmonyPostfix, HarmonyPatch(typeof(CharacterDrop), nameof(CharacterDrop.GenerateDropList))]
+        private static void WitheredBone(CharacterDrop __instance, List<KeyValuePair<GameObject, int>> __result)
+        {
+            if (Rules.Zone(Utils.LengthXZ(__instance.transform.position)) != 3) return;
+
+            switch (Utils.GetPrefabName(__instance.gameObject))
+            {
+                case "Draugr": case "Draugr_Ranged": case "Draugr_Elite": case Creatures.DraugrFem:
+                case "Skeleton": case "Skeleton_NoArcher": case "Skeleton_Poison":
+                case Hordes.Draugr: case Hordes.DraugrFem: case Hordes.Skeleton: case Hordes.SkeletonArcher:
+                    if (Random.Range(0, 100) >= 5) return;
+                    var bone = ObjectDB.instance.GetItemPrefab("WitheredBone");
+                    if (bone) __result.Add(new KeyValuePair<GameObject, int>(bone, 1));
+                    break;
+            }
+        }
+
         [HarmonyPrefix, HarmonyPatch(typeof(Minimap), "GetCompleteTexturePath")]
         private static void SeparateCache(ref string maskTextureName) => maskTextureName += "_north";
 
-        // The game's own "no map" world option hides the map and the minimap for every player.
-        [HarmonyPrefix, HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.SetStartingGlobalKeys))]
-        private static void HideMap()
+        internal static void AllowMap(Terminal.ConsoleEventArgs args)
         {
+            var zones = ZoneSystem.instance;
+            zones.SetGlobalKey(MapAllowed);
+            zones.RemoveGlobalKey(GlobalKeys.NoMap);
+            args.Context.AddString("Map and minimap enabled for this world.");
+        }
+
+        // Remember the opt-in across world loads while respecting later changes to the world settings.
+        [HarmonyPrefix, HarmonyPatch(typeof(ZoneSystem), nameof(ZoneSystem.SetStartingGlobalKeys))]
+        private static void HideMap(ZoneSystem __instance)
+        {
+            if (__instance.GetGlobalKey(MapAllowed)) return;
             string key = GlobalKeys.NoMap.ToString().ToLower();
             if (!ZNet.World.m_startingGlobalKeys.Contains(key)) ZNet.World.m_startingGlobalKeys.Add(key);
         }

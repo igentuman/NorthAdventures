@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using NorthAdventures.Patches;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -41,6 +42,10 @@ namespace NorthAdventures.Content
         private bool parked, wasOwner, seam, obstacle;
         private float travelBaseMass, travelLoadFactor;
         private bool towMass;
+        private GrapplingPoint? hook;
+        private Vector3 rope;
+        private float slackTime;
+        private bool reeling;
         private Vector3 contacts, ground = Vector3.up, lastStep, lastShoulder;
         private Vector3 sentVelocity, sentSpin;
         private readonly List<(IDestructible target, float time)> impacts = new List<(IDestructible, float)>();
@@ -121,20 +126,48 @@ namespace NorthAdventures.Content
             view.ClaimOwnership();
             rider = player;
             input = lean = 0;
+            // A rope attached on foot would go on pulling the player.
+            if (GrapplingPoint.m_localGrappler) GrapplingPoint.m_localGrappler.Break(early: true);
             body.WakeUp();
             player.StartDoodadControl(this);
-            player.AttachStart(seat, gameObject, hideWeapons: true, isBed: false, onShip: false,
+            player.AttachStart(seat, gameObject, hideWeapons: !SledGrapple.IsHook(player.GetCurrentWeapon()), isBed: false, onShip: false,
                 "attach_chair", new Vector3(-1.7f, -.3f, 0));
         }
 
         public void OnUseStop(Player player)
         {
             rider = null;
+            Unhook();
             player.AttachStop();
         }
 
-        public void ApplyControlls(Vector3 moveDir, Vector3 lookDir, bool run, bool autoRun, bool block) =>
+        public void ApplyControlls(Vector3 moveDir, Vector3 lookDir, bool run, bool autoRun, bool block)
+        {
             input = moveDir.x;
+            if (block) Unhook();
+        }
+
+        internal void Hook(GrapplingPoint point)
+        {
+            hook = point;
+            rope = Vector3.zero;
+            slackTime = 0;
+            reeling = false;
+        }
+
+        internal bool IsHooked(GrapplingPoint point) => hook && hook == point;
+
+        private void Unhook()
+        {
+            if (hook) hook!.Break(early: true);
+            hook = null;
+        }
+
+        // A sled destroyed under its rider gets no OnUseStop. The rope must not carry the player off.
+        private void OnDestroy()
+        {
+            if (ZNetScene.instance) Unhook();
+        }
 
         public Component GetControlledComponent() => this;
         public Vector3 GetPosition() => seat.position;
@@ -319,6 +352,7 @@ namespace NorthAdventures.Content
             }
 
             Vector3 up = grounded ? ground : Vector3.up;
+            if (hook) Reel(up, speed, grounded);
             lean = SledMotion.Lean(lean, rider ? input : 0, Time.fixedDeltaTime);
             float slip = grounded ? Slide(up, speed, towed) : 0;
             Turn(up, speed, slip, towed, grounded);
@@ -352,6 +386,29 @@ namespace NorthAdventures.Content
                 body.linearVelocity = Vector3.ClampMagnitude(velocity, .08f) + Vector3.up * fall;
             if (body.angularVelocity.sqrMagnitude > .2f * .2f)
                 body.angularVelocity = Vector3.ClampMagnitude(body.angularVelocity, .2f);
+        }
+
+        // Only pulls along the ground, and only while the runners touch it, so the rope can't lift the sled.
+        private void Reel(Vector3 up, float speed, bool grounded)
+        {
+            float length = Vector3.Distance(hook!.transform.position, transform.position);
+            if (length > hook.m_maxLength ||
+                hook.m_equipCheck && !rider!.IsItemTypeEquiped(hook.m_equipCheck.m_itemData))
+            {
+                Unhook();
+                return;
+            }
+            // A sleeping body reports no ground contact.
+            body.WakeUp();
+            rope = Vector3.ProjectOnPlane(hook.transform.position - transform.position, up);
+            if (Vector3.Dot(body.linearVelocity, rope.normalized) > SledMotion.SlackSpeed)
+            {
+                reeling = true;
+                slackTime = 0;
+            }
+            else slackTime += Time.fixedDeltaTime;
+            if (SledMotion.LetGo(rope.magnitude, reeling, slackTime)) Unhook();
+            else if (grounded) body.linearVelocity += rope.normalized * (SledMotion.Pull(speed) * Time.fixedDeltaTime);
         }
 
         private float Slide(Vector3 up, float speed, bool towed)
@@ -390,6 +447,11 @@ namespace NorthAdventures.Content
                 float target = lean * SledMotion.TurnRate(along) * Mathf.Deg2Rad;
                 // A sled that slides sideways swings its nose downhill, unless the rider steers.
                 target += (1 - Mathf.Abs(lean)) * slip / Mathf.Max(speed, 2);
+                if (hook)
+                {
+                    Vector3 forward = Vector3.ProjectOnPlane(transform.forward, up);
+                    target += SledMotion.Swing(Vector3.SignedAngle(forward, rope, up)) * Mathf.Deg2Rad;
+                }
                 yaw = Mathf.Lerp(yaw, target, TurnResponse * dt);
             }
             body.angularVelocity = roll + up * yaw;

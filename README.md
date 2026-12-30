@@ -10,7 +10,7 @@ The player spawns at the starting stones and receives one frost resistance mead,
 
 The farther a chest is from the center of the map, the more valuable its contents. Instead of finished weapons and armor, chests and Santa's gifts contain extra materials, such as flint near the start and ingots in the later zones.
 
-Eikthyr drops one Eikthyr hide in addition to his usual loot. Combine the hide with 2 hard antlers at a level 1 workbench to craft an Eikthyr cape. It resists frost and counts as warm clothing in severe snowstorms.
+Eikthyr drops one Eikthyr hide in addition to his usual loot. Combine the hide with 2 hard antlers at a level 1 workbench to craft an Eikthyr cape. It resists frost and counts as warm clothing in severe snowstorms. Upgrade the cape three times at the workbench for 4, 8 and 12 deer hides. The upgrades need workbench levels 2, 3 and 4.
 
 Crops and trees from other biomes can be grown in the Deep North, and bees can be kept there. Soil still has to be cultivated before planting. Look for honey in chests in the first two rings and on the ground inside bear logs. Chests can contain seeds, ore, fish and materials from sea creatures. The update does not change the contents of chests that have already been generated.
 
@@ -45,6 +45,10 @@ Branches, stones and flint can be buried under a drift. Doors, chests and altars
 
 Build a sled with the hammer at a workbench on cleared ground. Aim at the front to pull or release it, the seat to ride, and the lower sides of the cargo bed to open the 30-slot inventory. Hold the alternate placement key and use the front to dismantle it.
 
+A sled counts as a base for raids while you are within 20 metres of it, even when towing it or before installing modules. Raids start at your position and stay there if you move on.
+
+Riders can use the grappling hook. Select it while seated, wait for it to load and shoot. The rope pulls the sled along the ground towards the target, even up slopes of about 40 degrees, and lets go six metres short of it. Block releases the rope early. Jumping off drops it too.
+
 Choose a module in the hammer's Misc tab and aim at a parked sled. You can fit the workbench, sleeping shelf and stove in any order. Both kettles require the stove and can be installed together.
 
 | Module | Materials | Use |
@@ -75,7 +79,7 @@ Regular groups and individual night encounters need a spawn center at least 40 m
 
 At night, Lord Reto, Geirrhafa, Brenna, the Eyeless One, bats, fenrings, wraiths and rancid remains have separate spawn rolls outside the regular group table. Each player gets a roll for each species on the first eligible night check and every 20 minutes of world time thereafter while outdoors at night. Each chance rises from 0.5% in zone 1 to 7.5% in zone 8 in steps of 1 percentage point. Several species can appear at once.
 
-Wild deer and boars spawn only in the first two zones. Leeches, necks and greylings no longer spawn. Chests in the first zone can contain raw neck tails, deer and boar meat, deer hide, leather scraps and trophies from boars, deer and white deer. Look for bloodbags and leech trophies in the third zone.
+Wild deer and boars spawn only in the first two zones. Leeches, necks, greylings and deathsquitos no longer spawn. Chests in the first zone can contain raw neck tails, deer and boar meat, deer hide, leather scraps and trophies from boars, deer and white deer. Look for bloodbags and leech trophies in the third zone.
 
 Two creatures that Valheim contains but does not use this way join the local mobs from the third zone outwards. The **Abbys** is a black skeleton wrapped in smoke, built from the game's unused Void. It comes alone and casts the frost magic of the Dvergr mage, throwing three ice bolts from a distance and setting off an ice nova up close. Weapons do half damage to it. It drops ectoplasm. The female draugr fights with an axe or a bow and drops her own trophy.
 
@@ -83,7 +87,9 @@ Two creatures that Valheim contains but does not use this way join the local mob
 
 Crowds of 30 to 50 skeletons and draugr wander through the woods all over the map, starting 600 m from the center. They never run. Calm ones stroll at about 1 m/s, and alerted ones follow you at a brisk walk, so you can always get away from them. Almost all of them fight hand to hand, and about one in 25 is an archer. Everyone wears a helmet and random pieces of player armor. The armor is only for show. It does not reduce damage and does not drop.
 
-Near the start, nine in ten are skeletons. The share of draugr grows to 60% in the sixth zone and beyond, and stars follow the zone as for other mobs. There is at most one horde per square kilometer. Every seven game days new hordes appear in new places. They also appear in areas you have already explored, but not next to a player's base and not during a severe storm.
+Near the start, nine in ten are skeletons. The share of draugr grows to 60% in the sixth zone and beyond, and stars follow the zone as for other mobs.
+
+Every seven game days, the game picks up to one horde site per 600 × 600 m square, including explored areas. Look for wooded, relatively level ground between 600 m and 9,800 m from the map center. Hordes can appear day or night. Severe storms delay spawning, as do players within 45 m of the site or 10 or more horde members within 150 m. Sites within 40 m of a player base are skipped for the week.
 
 ### Other mobs
 
@@ -91,13 +97,19 @@ Dvergr attack other wild combatants, including bosses. They leave deer, seals, h
 
 Mobs from all other biomes, including the mountains, have patches of rime, with snow on their backs and shoulders. Their armor, weapons and dead bodies are frosted too, while glowing eyes and embers show through. The Charred, Fallen Valkyries and Lava Blobs glow ice blue. The green glow of summoned Charred and the blue glow of the Dyrnwyn guardian stay the same. Deep North creatures keep their original coloring. All Dvergr, including mages and the Ashlands and northern varieties, wear Santa hats in place of their pointed hoods.
 
+Ashlands ruins with breakable ancient pots also appear in rings 3–6. They’re rare in ring 3 and become more common as you travel outward.
+
 In the North you can still find villages, fortresses, ruins and dungeon entrances, and meet Dvergr and traders. Dungeons are placed randomly within their own range of distances from the center. Black Forest dungeons are the closest, followed by those of the Mountain, Mistlands, Ashlands and Deep North. The Swamp ring retains its ruins and huts, but Sunken Crypts no longer generate.
+
+Frost-covered Yggdrasil shoots grow among the conifers in the sixth ring. Look for a frosted Yggdrasil root beside each inhabited Dvergr guard tower and lighthouse. Place a sap extractor on the root to collect sap.
 
 Each zone contains one boss site. Eikthyr's altar is in the central zone, and the Frozen King's arena is in the farthest. The starting stones always have a Vegvisir that turns the player's view toward the first boss's altar. It is the only Vegvisir in the world.
 
 ## Finding the bosses
 
-The map and the minimap are turned off for every player. The boss lantern replaces them. It looks like a Dvergr lantern of half the size, and its beam always points toward the next boss, whichever way the player is facing. In a new world that is Eikthyr. Once a boss is defeated, the beam turns toward the next destination. If a boss was skipped, the lantern points back to it. After the eighth boss the beam goes out, and the lantern only gives light.
+The map and minimap are off by default. The host or a server admin can run `allowmap` in the console to enable both for the current world. The setting persists across restarts. Characters that disabled their own map with `nomap` can run it again to turn it back on.
+
+The boss lantern looks like a Dvergr lantern of half the size, and its beam always points toward the next boss, whichever way the player is facing. In a new world that is Eikthyr. Once a boss is defeated, the beam turns toward the next destination. If a boss was skipped, the lantern points back to it. After the eighth boss the beam goes out, and the lantern only gives light.
 
 After Fader, the lantern leads you to Morkhalla. Lord Reto and his guards await in the final chamber. Defeat Reto and take Dyrnwyn. The lantern now points to the Frozen King’s arena. Approach the ice sealing the portal and press **E** to plunge the sword into it. The blade breaks and the passage stays open for everyone. Walk through to fight the king. No offerings are needed, and Morkhalla no longer triggers Jotun invasions.
 
@@ -105,7 +117,7 @@ The player holds the lantern up while standing, walking and running, also with a
 
 ## Two ways to meet Santa
 
-Every night there is a 50% chance that Santa appears at a random spot within view of one of the players. All players can see him. He either flies past low in his sleigh, leaving a sparkling trail, or appears on the ground, wishes you a merry Christmas, laughs and disappears. In both cases, gifts with random loot are left on the ground.
+Every night there is a 25% chance that Santa appears at a random spot within view of one of the players. All players can see him. He either flies past low in his sleigh, leaving a sparkling trail, or appears on the ground, wishes you a merry Christmas, laughs and disappears. In both cases, Santa leaves one gift with random loot.
 
 ## Building and installing
 

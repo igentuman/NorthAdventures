@@ -10,7 +10,7 @@ namespace NorthAdventures.Patches
     internal static class Snow
     {
         private static readonly Dictionary<Material, Material> Variants = new Dictionary<Material, Material>();
-        private static readonly Dictionary<Texture, RenderTexture> Foliage = new Dictionary<Texture, RenderTexture>();
+        private static readonly Dictionary<(Texture, bool), RenderTexture> Foliage = new Dictionary<(Texture, bool), RenderTexture>();
         private static readonly Dictionary<Texture, Texture> MountainTextures = new Dictionary<Texture, Texture>();
         private static readonly string[] TerrainMaps =
             { "_DiffuseArrayTex", "_NormalArrayTex", "_CliffNormal", "_SnowNormal", "_RockNormal" };
@@ -255,7 +255,8 @@ namespace NorthAdventures.Patches
                 __instance.GetComponent<ItemDrop>() || __instance.GetComponent<Pickable>()) return;
             if (__instance.GetComponent<TreeBase>() || __instance.GetComponent<Destructible>() ||
                 __instance.GetComponent<MineRock5>() || __instance.GetComponent<StaticPhysics>() ||
-                __instance.GetComponent<BossStone>() || __instance.name.StartsWith("SwampTree2"))
+                __instance.GetComponent<BossStone>() || __instance.GetComponent<ResourceRoot>() ||
+                __instance.name.StartsWith("SwampTree2"))
                 Apply(__instance.gameObject, false);
         }
 
@@ -283,11 +284,14 @@ namespace NorthAdventures.Patches
         {
             if (!mat || !mat.shader) return null;
             string shader = mat.shader.name;
+            // Keep the vegetation sway and the root's sap-dependent emissive color.
+            bool bark = shader == "Custom/Yggdrasil_root" ||
+                (shader == "Custom/Vegetation" && mat.name == "Shoot_Trunk_mat");
             // Bare swamp trees use the vegetation shader even for the solid trunk.
             bool bare = shader == "Custom/Vegetation" && (mat.name.StartsWith("swamptree1_") ||
                 mat.name.StartsWith("swamptree2_") || mat.name == "olive_treebark2_darkland");
-            bool tree = !bare && shader == "Custom/Vegetation" && mat.GetFloat("_SwayDistance") > 0 &&
-                mat.GetFloat("_Cull") == 0 && !mat.name.Contains("Snow");
+            bool tree = bark || (!bare && shader == "Custom/Vegetation" && mat.GetFloat("_SwayDistance") > 0 &&
+                mat.GetFloat("_Cull") == 0 && !mat.name.Contains("Snow"));
             bool building = structure && (shader == "Custom/Piece" || mat.name == "GoblinVillage_Cloth");
             bool mud = shader == "Custom/Trilinearmap" && mat.name == "mudpile";
             if (!tree && !bare && !building && !mud && shader != "Custom/StaticRock") return null;
@@ -298,7 +302,7 @@ namespace NorthAdventures.Patches
                 !(shader == "Custom/StaticRock" && mat.HasProperty("_EmissiveTex") && mat.GetTexture("_EmissiveTex"))) return null;
 
             copy = new Material(mat);
-            if (tree) copy.mainTexture = Frost(mat.mainTexture);
+            if (tree) copy.mainTexture = Frost(mat.mainTexture, bark);
             else
             {
                 copy.shader = surface;
@@ -310,17 +314,18 @@ namespace NorthAdventures.Patches
             return copy;
         }
 
-        private static RenderTexture Frost(Texture source)
+        private static RenderTexture Frost(Texture source, bool bark = false)
         {
-            if (Foliage.TryGetValue(source, out var result)) return result;
+            if (Foliage.TryGetValue((source, bark), out var result)) return result;
             result = new RenderTexture(source.width, source.height, 0)
             {
                 useMipMap = true, filterMode = source.filterMode, wrapMode = source.wrapMode
             };
             var previous = RenderTexture.active;
+            leaves!.SetFloat("_Bark", bark ? 1 : 0);
             try { Graphics.Blit(source, result, leaves); }
             finally { RenderTexture.active = previous; }
-            Foliage.Add(source, result);
+            Foliage.Add((source, bark), result);
             return result;
         }
     }

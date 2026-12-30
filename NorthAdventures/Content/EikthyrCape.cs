@@ -13,6 +13,7 @@ namespace NorthAdventures.Content
         private const string Hide = "NA_EikthyrHide";
         private const string Cape = "NA_EikthyrCape";
         private static readonly int CapeHash = Cape.GetStableHashCode();
+        private static Piece.Requirement? _upgradeHides;
 
         internal static void Register()
         {
@@ -44,10 +45,15 @@ namespace NorthAdventures.Content
                 Description = "$na_cape_desc",
                 CraftingStation = CraftingStations.Workbench,
                 MinStationLevel = 1,
-                Requirements = new[] { new RequirementConfig("HardAntler", 2), new RequirementConfig(Hide, 1) }
+                Requirements = new[]
+                {
+                    new RequirementConfig("HardAntler", 2), new RequirementConfig(Hide, 1),
+                    new RequirementConfig("DeerHide", 0, 4)
+                }
             });
             var shared = cape.ItemDrop.m_itemData.m_shared;
-            shared.m_maxQuality = 1;
+            shared.m_maxQuality = 4;
+            _upgradeHides = cape.Recipe.Recipe.m_resources[2];
             // CapeLox already grants frost resistance. Keep the early-game durability.
             shared.m_maxDurability = 400f;
             cape.ItemDrop.m_itemData.m_durability = shared.m_maxDurability;
@@ -80,6 +86,18 @@ namespace NorthAdventures.Content
         {
             var icon = RenderManager.Instance.Render(model, Quaternion.Euler(18, -25, 0));
             if (icon) item.ItemDrop.m_itemData.m_shared.m_icons = new[] { icon };
+        }
+
+        // Vanilla charges 4x the per-level amount for quality 4, which would cost 16 hides instead of 12.
+        [HarmonyPatch(typeof(Piece.Requirement), nameof(Piece.Requirement.GetAmount))]
+        private static class UpgradeCost
+        {
+            [HarmonyPostfix]
+            private static void ChargeLinearly(Piece.Requirement __instance, int qualityLevel, ref int __result)
+            {
+                if (__instance == _upgradeHides && qualityLevel > 1)
+                    __result = (qualityLevel - 1) * __instance.m_amountPerLevel;
+            }
         }
 
         [HarmonyPatch(typeof(VisEquipment), "GetHairItem")]

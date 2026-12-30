@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jotunn.Configs;
 using Jotunn.Entities;
 using Jotunn.Managers;
@@ -141,11 +142,23 @@ namespace NorthAdventures.Content
             piece.m_placeEffect.Create(transform.position, transform.rotation);
         }
 
+        private static readonly List<SledModules> loaded = new List<SledModules>();
+
+        internal static bool IsNearSled(Vector3 position, float radius)
+        {
+            foreach (var sled in loaded)
+                if (sled.isActiveAndEnabled && sled.View.IsValid() &&
+                    (sled.transform.position - position).sqrMagnitude <= radius * radius)
+                    return true;
+            return false;
+        }
+
         private void Awake()
         {
             View = GetComponent<ZNetView>();
             if (View.GetZDO() == null) return;
             Kitchen = new SledKitchen(this);
+            loaded.Add(this);
             GetComponent<WearNTear>().m_onDestroyed += OnRemoved;
             InvokeRepeating(nameof(Refresh), 0, .5f);
         }
@@ -193,7 +206,11 @@ namespace NorthAdventures.Content
             ItemDrop.DropItem(data, count, transform.TransformPoint(0, 1.5f, -3.32f), Quaternion.identity);
         }
 
-        private void OnDestroy() => Kitchen?.Dispose();
+        private void OnDestroy()
+        {
+            loaded.Remove(this);
+            Kitchen?.Dispose();
+        }
     }
 
     internal sealed class SledFlame : MonoBehaviour
